@@ -237,6 +237,7 @@
     const doneToday = !!(S.days[todayKey()] && S.days[todayKey()].n);
     h(`<section class="screen home">
       <header class="hero">
+        <canvas class="avatar" id="avatar" aria-hidden="true"></canvas>
         <div class="layer-tag">Vrstva ${L.id} · ${esc(L.sub)}</div>
         <h1>${esc(L.name)}</h1>
         <div class="lvl"><span>Úroveň ${lv.lvl} · ${lv.title}</span><span>${S.xp} XP</span></div>
@@ -244,6 +245,7 @@
       </header>
       ${paused ? `<p class="note">Máš pauzu do ${new Date(S.pausedUntil).toLocaleDateString("cs-CZ")}. Klidně si ale zahraj.</p>` : ""}
       <button class="primary huge" id="now">${doneToday ? "Ještě jedno kolo" : "Co teď?"}<small>${doneToday ? "Dnes už máš splněno ✓" : (nNew ? nNew + " nových slov, " : "") + due + " k opakování"}</small></button>
+      ${window.ROOMS[L.id] ? `<button class="explore" id="explore"><span>🚪</span><span><b>Prozkoumat: ${esc(window.ROOMS[L.id].title)}</b><small>${roomNewCount(L.id) ? roomNewCount(L.id) + " neobjevených slov" : "vše objeveno ✓"}</small></span></button>` : ""}
       <button class="ghost" id="mini">Těžký den? Jen 1 minuta</button>
       <div class="week">
         <div class="week-head"><span>Tento týden</span><span>${doneWk} / ${WEEK_GOAL} dní${doneWk >= WEEK_GOAL ? " ✓" : ""}</span></div>
@@ -253,6 +255,8 @@
     </section>${nav("home")}`);
     on("#now", "click", () => startSession(false));
     on("#mini", "click", () => startSession(true));
+    on("#explore", "click", () => go("room", L.id));
+    const av = $app.querySelector("#avatar"); if (av) window.drawSprite(av, "player", 4);
     if (deferredPrompt) { $app.querySelector("#install").hidden = false; on("#installBtn", "click", doInstall); }
     bindNav();
   };
@@ -420,14 +424,67 @@
         const ws = layerWords(L.id);
         const seen = ws.filter(w => S.cards[w.id]).length;
         const state = !L.ready ? "soon" : L.id < cur ? "past" : L.id === cur ? "here" : "locked";
-        return `<li class="layer ${state}" style="--depth:${L.id}">
+        return `<li class="layer ${state}" style="--depth:${L.id}" ${(state === "here" || state === "past") && window.ROOMS[L.id] ? `data-room="${L.id}" role="button" tabindex="0"` : ""}>
           <div class="l-head"><b>${L.id}. ${esc(L.name)}</b><span>${state === "soon" ? "brzy" : state === "here" ? "jsi tady" : state === "past" ? "prošlo" : "zamčeno"}</span></div>
           <div class="l-sub">${esc(L.sub)}</div><div class="l-desc">${esc(L.desc)}</div>
+          ${(state === "here" || state === "past") && window.ROOMS[L.id] ? `<div class="l-room">🚪 ${esc(window.ROOMS[L.id].title)} ›</div>` : ""}
           ${L.ready ? `<div class="bar thin"><i style="width:${ws.length ? Math.round(seen / ws.length * 100) : 0}%"></i></div><small>${seen} / ${ws.length} slov</small>` : ""}
         </li>`;
       }).join("")}</ol>
     </section>${nav("map")}`);
     bindNav();
+    on("[data-room]", "click", e => go("room", +e.currentTarget.dataset.room));
+  };
+
+  // ---------- Místnost (pixel art) ----------
+  function roomNewCount(id) {
+    const R = window.ROOMS[id]; if (!R) return 0;
+    return R.objects.reduce((n, o) => n + o.words.filter(w => !S.cards[w]).length, 0);
+  }
+  function learnWord(id) {
+    if (S.cards[id]) return false;
+    markActive();
+    S.cards[id] = { first: Date.now(), due: Date.now() + 5 * 60000 };
+    const k = todayKey(); S.days[k] = S.days[k] || { xp: 0, n: 0 }; S.days[k].n += 1;
+    save(); addXp(5); buzz("ok");
+    return true;
+  }
+  screens.room = (id) => {
+    id = id || currentLayer();
+    const R = window.ROOMS[id];
+    if (!R || id > currentLayer()) return go("map");
+    h(`<section class="screen room">
+      <div class="room-head"><button class="back" data-go="map">← Mapa</button><span class="soft small">${roomNewCount(id)} neobjevených slov</span></div>
+      <h1>${esc(R.title)}</h1>
+      <div class="room-wrap"><canvas id="roomCanvas" aria-label="Místnost. Klepni někam a postava tam dojde."></canvas></div>
+      <div id="objPanel" class="obj-panel"><p class="soft">Klepni na předmět. Postava k němu dojde a ukáže ti jeho slova. Jiskra ✦ znamená nové slovo.</p></div>
+    </section>${nav("map")}`);
+    bindNav();
+    const panel = $app.querySelector("#objPanel");
+    const showObj = (o) => {
+      const ws = o.words.map(wordById).filter(Boolean);
+      panel.innerHTML = `<div class="obj-title"><b>${esc(o.en)}</b> ${speakBtn(o.en)} <span class="soft">${esc(o.cs)}</span></div>
+        <p class="soft small">${esc(o.line)}</p>
+        ${ws.length ? `<div class="obj-words">${ws.map(w => `<button class="obj-word ${S.cards[w.id] ? "known" : "new"}" data-wid="${esc(w.id)}">
+          <span class="en">${S.cards[w.id] ? "" : "✦ "}${esc(w.en)}</span><span class="cs">${S.cards[w.id] ? esc(w.cs) : "klepni a objev"}</span></button>`).join("")}</div>` : ""}
+        <div id="wordDetail"></div>`;
+      bindSpeak(); speak(o.en);
+      on(".obj-word", "click", e => {
+        const w = wordById(e.currentTarget.dataset.wid);
+        const fresh = learnWord(w.id);
+        $app.querySelector("#wordDetail").innerHTML = `<div class="card mini-card">
+          <div class="word">${esc(w.en)} ${speakBtn(w.en)}</div><div class="meaning">${esc(w.cs)}</div>
+          <div class="ex">${esc(w.ex)} ${speakBtn(w.ex)}</div><div class="ex-cs">${esc(w.exCs)}</div>
+          ${fresh ? `<div class="kicker">Objeveno! +5 XP · přidáno do opakování</div>` : ""}</div>`;
+        bindSpeak(); speak(w.en);
+        e.currentTarget.classList.remove("new"); e.currentTarget.classList.add("known");
+        e.currentTarget.querySelector(".en").textContent = w.en;
+        e.currentTarget.querySelector(".cs").textContent = w.cs;
+        $app.querySelector(".room-head .small").textContent = roomNewCount(id) + " neobjevených slov";
+      });
+      panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    };
+    window.createRoom($app.querySelector("#roomCanvas"), R, { isNew: (wid) => !S.cards[wid] && !!wordById(wid), onObject: showObj });
   };
 
   // ---------- Čtení s překladem ----------
