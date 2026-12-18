@@ -1,6 +1,6 @@
 /* Offline: aplikace se uloží do telefonu. Při změně souborů zvyš VERSION. */
-const VERSION = "duse-v2.4.0";
-const FILES = ["./", "index.html", "style.css", "app.js", "data.js", "fsrs.js", "sprites.js", "rooms.js", "manifest.webmanifest",
+const VERSION = "duse-v2.5.0";
+const FILES = ["./", "index.html", "style.css", "retro.css", "fonts/pixelify-sans-latin-400-normal.woff2", "fonts/pixelify-sans-latin-ext-400-normal.woff2", "fonts/pixelify-sans-latin-700-normal.woff2", "fonts/pixelify-sans-latin-ext-700-normal.woff2", "app.js", "data.js", "fsrs.js", "sprites.js", "rooms.js", "manifest.webmanifest",
   "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png"];
 
 self.addEventListener("install", e => {
