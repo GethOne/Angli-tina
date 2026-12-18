@@ -1,0 +1,294 @@
+/* Engine v3: mapa větší než obrazovka, kamera sleduje hrdinu, klepnutím se chodí (BFS),
+   postavy 16×24 s chůzí do 4 stran, předměty, NPC, viditelné příšery (slova k opakování). */
+(function () {
+  "use strict";
+  const T = 16; // šířka pohledu: 12 až 14 dlaždic podle mapy (pak se škáluje na displej)
+  const paintCache = {};
+  const paint = (map) => paintCache[map.id] || (paintCache[map.id] = window.ART.paintMap(map));
+
+  window.createWorld = function (canvas, map, opts) {
+    const P = paint(map);
+    const MW = P.w, MH = P.h;
+    const ctx = canvas.getContext("2d");
+    const VIEW_W = Math.min(14, Math.max(12, MW)) * T;
+    let VW = VIEW_W, VH = 260;
+    function resize() {
+      const r = canvas.parentElement.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      VW = VIEW_W; VH = Math.max(120, Math.round(VIEW_W * r.height / r.width));
+      canvas.width = VW; canvas.height = VH; ctx.imageSmoothingEnabled = false;
+    }
+    resize();
+    const ro = window.ResizeObserver ? new ResizeObserver(resize) : null;
+    if (ro) ro.observe(canvas.parentElement);
+
+    const objs = map.objects || [];
+    const foot = (o) => { const out = []; for (let j = 0; j < (o.h || 1); j++) for (let i = 0; i < (o.w || 1); i++) out.push([o.x + i, o.y + j]); return out; };
+    const objAt = (x, y) => objs.find(o => !o.hidden && foot(o).some(([a, b]) => a === x && b === y));
+    const blockedObj = (x, y) => objs.some(o => !o.hidden && o.block !== false && foot(o).some(([a, b]) => a === x && b === y));
+    const mons = {}; // id -> {x,y,fx,fy,born,next}
+    const fading = [];
+    const monAt = (x, y) => Object.keys(mons).find(id => mons[id].x === x && mons[id].y === y);
+    const inside = (x, y) => x >= 0 && y >= 0 && x < MW && y < MH;
+    const freeTile = (x, y) => inside(x, y) && !P.blocked[y * MW + x] && !blockedObj(x, y);
+    const walkable = (x, y) => freeTile(x, y) && !monAt(x, y);
+
+    const start = opts.start || map.start;
+    const p = { x: start[0], y: start[1], fx: start[0], fy: start[1], dir: opts.dir || "up", path: [], target: null, step: 0 };
+    let cam = { x: 0, y: 0 }, camInit = false, marker = null, raf = 0, alive = true;
+
+    function syncMonsters() {
+      const want = map.noMonsters ? [] : opts.monsters();
+      Object.keys(mons).forEach(id => { if (!want.includes(id)) delete mons[id]; });
+      const cand = [];
+      for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+        if (!freeTile(x, y) || objAt(x, y)) continue;
+        const d = Math.abs(x - p.x) + Math.abs(y - p.y);
+        if (d < 3 || d > 9) continue;
+        cand.push([x, y]);
+      }
+      want.forEach(id => {
+        if (mons[id] || !cand.length) return;
+        const k = Math.floor(Math.random() * cand.length), [x, y] = cand.splice(k, 1)[0];
+        if (monAt(x, y)) return;
+        mons[id] = { x, y, fx: x, fy: y, born: performance.now(), next: performance.now() + 1500 + Math.random() * 2000, home: [x, y], spr: opts.monsterSprite ? opts.monsterSprite(id) : "rat" };
+      });
+    }
+    function wander(now) {
+      Object.keys(mons).forEach(id => {
+        const m = mons[id];
+        if (Math.abs(m.fx - m.x) > 0.01 || Math.abs(m.fy - m.y) > 0.01) { m.fx += Math.sign(m.x - m.fx) * Math.min(0.06, Math.abs(m.x - m.fx)); m.fy += Math.sign(m.y - m.fy) * Math.min(0.06, Math.abs(m.y - m.fy)); return; }
+        if (now < m.next || (p.target && p.target.mon === id)) return;
+        m.next = now + 1800 + Math.random() * 2500;
+        const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]].sort(() => Math.random() - 0.5);
+        for (const [dx, dy] of dirs) {
+          const nx = m.x + dx, ny = m.y + dy;
+          if (walkable(nx, ny) && !(nx === p.x && ny === p.y) && !objAt(nx, ny) && Math.abs(nx - m.home[0]) + Math.abs(ny - m.home[1]) <= 2) { m.x = nx; m.y = ny; break; }
+        }
+      });
+    }
+
+    function bfs(goals) {
+      const key = (x, y) => y * MW + x;
+      const gs = new Set(goals.map(g => key(g[0], g[1])));
+      if (gs.has(key(p.x, p.y))) return [];
+      const prev = new Map([[key(p.x, p.y), -1]]), q = [[p.x, p.y]];
+      while (q.length) {
+        const [cx, cy] = q.shift();
+        for (const [dx, dy] of [[0, 1], [-1, 0], [1, 0], [0, -1]]) {
+          const nx = cx + dx, ny = cy + dy, k = key(nx, ny);
+          if (prev.has(k) || !walkable(nx, ny)) continue;
+          prev.set(k, key(cx, cy));
+          if (gs.has(k)) {
+            const path = []; let c = k;
+            while (c !== key(p.x, p.y)) { path.unshift([c % MW, Math.floor(c / MW)]); c = prev.get(c); }
+            return path;
+          }
+          q.push([nx, ny]);
+        }
+      }
+      return null;
+    }
+    const around = (cells) => {
+      const out = [];
+      cells.forEach(([x, y]) => [[x, y + 1], [x - 1, y], [x + 1, y], [x, y - 1]].forEach(g => { if (walkable(g[0], g[1]) && !out.some(o => o[0] === g[0] && o[1] === g[1])) out.push(g); }));
+      return out;
+    };
+    function goTo(tx, ty) {
+      const mid = monAt(tx, ty), o = objAt(tx, ty);
+      let goals, target = null;
+      if (mid) { goals = around([[tx, ty]]); target = { mon: mid }; }
+      else if (o) { goals = o.block === false ? [[o.x, o.y]] : around(foot(o)); target = { obj: o }; }
+      else if (walkable(tx, ty)) goals = [[tx, ty]];
+      else return;
+      const path = bfs(goals);
+      if (!path) return;
+      p.path = path; p.target = target; marker = [tx, ty];
+      if (!path.length) arrive();
+    }
+    function tap(ev) {
+      const r = canvas.getBoundingClientRect();
+      const sx = (ev.clientX - r.left) / r.width * VW + cam.x, sy = (ev.clientY - r.top) / r.height * VH + cam.y;
+      let tx = Math.floor(sx / T), ty = Math.floor(sy / T);
+      // klepnutí na hlavu postavy (16×24) počítej jako na postavu
+      if (!objAt(tx, ty) && !monAt(tx, ty)) { const o2 = objAt(tx, ty + 1); if (o2 && o2.npc) ty += 1; }
+      goTo(tx, ty);
+    }
+    canvas.addEventListener("pointerdown", tap);
+
+    function face(tx, ty) { const dx = tx - p.x, dy = ty - p.y; p.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up"); }
+    function arrive() {
+      marker = null;
+      const t = p.target; p.target = null;
+      if (!t) return;
+      if (t.obj) {
+        const o = t.obj, c = foot(o).sort((a, b) => Math.abs(a[0] - p.x) + Math.abs(a[1] - p.y) - Math.abs(b[0] - p.x) - Math.abs(b[1] - p.y))[0];
+        face(c[0], c[1]);
+        if (o.npc) { const dx = p.x - o.x, dy = p.y - o.y; o.face = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up"); }
+        opts.onObject(o);
+      } else if (t.mon && mons[t.mon]) { face(mons[t.mon].x, mons[t.mon].y); opts.onMonster(t.mon); }
+    }
+    function update(dt) {
+      if (!p.path.length) return;
+      const [nx, ny] = p.path[0];
+      if (!walkable(nx, ny) && !(nx === p.x && ny === p.y)) { p.path = []; return; }
+      const sp = dt * 5.5, dx = nx - p.fx, dy = ny - p.fy, d = Math.hypot(dx, dy);
+      if (Math.abs(dx) > Math.abs(dy)) p.dir = dx > 0 ? "right" : "left"; else if (dy) p.dir = dy > 0 ? "down" : "up";
+      p.step += dt;
+      if (d <= sp) {
+        p.fx = p.x = nx; p.fy = p.y = ny; p.path.shift();
+        if (opts.onStep) opts.onStep(p.x, p.y);
+        if (!p.path.length) arrive();
+      } else { p.fx += dx / d * sp; p.fy += dy / d * sp; }
+    }
+
+    const sprCache = {};
+    function spr16(name) {
+      if (sprCache[name]) return sprCache[name];
+      const c = document.createElement("canvas"); window.drawSprite(c, name, 1); return (sprCache[name] = c);
+    }
+    function glow(g, x, y, rgb, r, a) { const gr = g.createRadialGradient(x, y, 1, x, y, r); gr.addColorStop(0, `rgba(${rgb},${a})`); gr.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
+    const flakes = map.snow ? Array.from({ length: 50 }, () => [Math.random() * 400, Math.random() * 400, 0.3 + Math.random() * 0.7]) : null;
+    let dark = null;
+
+    function draw(now) {
+      // kamera
+      const cov = Math.round((opts.cover ? opts.cover() : 0) * VH), vis = VH - cov;
+      const tx = Math.max(0, Math.min(MW * T - VW, p.fx * T + 8 - VW / 2));
+      const ty = Math.max(0, Math.min(MH * T - vis, p.fy * T - vis / 2 + 4));
+      const cx = MW * T < VW ? -(VW - MW * T) / 2 : tx, cy = MH * T < vis ? -(vis - MH * T) / 2 : ty;
+      if (!camInit) { cam.x = cx; cam.y = cy; camInit = true; } else { cam.x += (cx - cam.x) * 0.2; cam.y += (cy - cam.y) * 0.2; }
+      const ox = Math.round(cam.x), oy = Math.round(cam.y);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = map.bg || "#07060c"; ctx.fillRect(0, 0, VW, VH);
+      ctx.setTransform(1, 0, 0, 1, -ox, -oy);
+      ctx.drawImage(P.ground, 0, 0);
+      // třpyt vody
+      if (map.water) {
+        ctx.fillStyle = "#a8ccff";
+        const x0 = Math.max(0, Math.floor(ox / T)), x1 = Math.min(MW, Math.ceil((ox + VW) / T)), y0 = Math.max(0, Math.floor(oy / T)), y1 = Math.min(MH, Math.ceil((oy + VH) / T));
+        for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (map.tiles[y][x] === "w") {
+          const k = Math.floor(now / 160 + x * 3 + y * 5) % 16; ctx.fillRect(x * T + k, y * T + 5 + ((x + y) % 2) * 5, 3, 1);
+        }
+      }
+      // předměty pod postavami
+      objs.forEach(o => { if (!o.hidden && o.under) drawObj(o, now); });
+      (map.exits || []).forEach(e => drawExit(e, now));
+      if (marker) { ctx.strokeStyle = "#ffd75e"; ctx.lineWidth = 1; ctx.strokeRect(marker[0] * T + 1.5, marker[1] * T + 1.5, T - 3, T - 3); }
+      // seřazené podle y
+      const list = objs.filter(o => !o.hidden && !o.under).map(o => ({ y: o.y + (o.h || 1) - 1, o }))
+        .concat(Object.keys(mons).map(id => ({ y: mons[id].fy, m: id })))
+        .concat([{ y: p.fy + 0.01, pl: true }]).sort((a, b) => a.y - b.y);
+      list.forEach(it => {
+        if (it.pl) {
+          const moving = p.path.length > 0, fr = moving ? 1 + (Math.floor(now / 150) % 2) * 2 : 0;
+          const frame = p.dir === "left" || p.dir === "right" ? (moving ? Math.floor(now / 150) % 2 : 0) : fr;
+          const px = Math.round(p.fx * T), py = Math.round(p.fy * T);
+          ctx.fillStyle = "#00000055"; ctx.beginPath(); ctx.ellipse(px + 8, py + 14, 5, 2, 0, 0, 7); ctx.fill();
+          ctx.drawImage(window.ART.charSprite(opts.hero || "hero", p.dir, frame), px, py - 9);
+        } else if (it.m) {
+          const m = mons[it.m], born = Math.min(1, (now - m.born) / 500);
+          const name = m.spr;
+          ctx.globalAlpha = born;
+          ctx.fillStyle = "#00000055"; ctx.beginPath(); ctx.ellipse(m.fx * T + 8, m.fy * T + 14, 6, 2, 0, 0, 7); ctx.fill();
+          ctx.drawImage(spr16(name), Math.round(m.fx * T), Math.round(m.fy * T) - 2 + Math.round(Math.sin(now / 250 + m.x) * 1));
+          ctx.globalAlpha = 1;
+        } else drawObj(it.o, now);
+      });
+      ctx.drawImage(P.fg, 0, 0);
+      // jiskry u předmětů s novými slovy
+      const blink = Math.floor(now / 400) % 2;
+      objs.forEach(o => {
+        if (o.hidden || !(o.glint || (o.words || []).some(opts.isNew))) return;
+        const sx = o.x * T + 12, sy = o.y * T + (o.npc ? -10 : -1) + (blink ? 0 : 1);
+        ctx.fillStyle = "#fff6dd"; ctx.fillRect(sx, sy, 2, 2); ctx.fillStyle = "#ffd75e"; ctx.fillRect(sx - 1, sy, 1, 1); ctx.fillRect(sx + 2, sy, 1, 1); ctx.fillRect(sx, sy - 1, 2, 1);
+      });
+      for (let i = fading.length - 1; i >= 0; i--) {
+        const f = fading[i], k = (now - f.t) / 700; if (k >= 1) { fading.splice(i, 1); continue; }
+        ctx.fillStyle = "#ffd75e"; for (let j = 0; j < 10; j++) { const a = j / 10 * 6.28; ctx.fillRect(f.x * T + 8 + Math.cos(a) * k * 14, f.y * T + 8 + Math.sin(a) * k * 14, 2, 2); }
+      }
+      // šipka k dalšímu kroku
+      const hl = opts.highlight && opts.highlight();
+      let hx = null, hy = null, tall = false;
+      if (hl && hl.obj) { const o = objs.find(x => x.id === hl.obj && !x.hidden); if (o) { hx = o.x + ((o.w || 1) - 1) / 2; hy = o.y; tall = !!o.npc; } }
+      if (hl && hl.mon && mons[hl.mon]) { hx = mons[hl.mon].fx; hy = mons[hl.mon].fy; }
+      if (hx !== null && !p.path.length) {
+        const ax = Math.round(hx * T), ay = Math.round(hy * T) - (tall ? 18 : 9) + Math.round(Math.sin(now / 200) * 2);
+        ctx.fillStyle = "#140f22"; ctx.fillRect(ax + 4, ay - 1, 8, 5); ctx.fillRect(ax + 6, ay + 4, 4, 2);
+        ctx.fillStyle = "#ffd75e"; ctx.fillRect(ax + 5, ay, 6, 3); ctx.fillRect(ax + 7, ay + 3, 2, 2);
+      }
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      // tma v jeskyni
+      if (map.dark) {
+        if (!dark || dark.width !== VW || dark.height !== VH) { dark = document.createElement("canvas"); dark.width = VW; dark.height = VH; }
+        const d = dark.getContext("2d"); d.globalCompositeOperation = "source-over"; d.clearRect(0, 0, VW, VH);
+        d.fillStyle = "rgba(4,2,10,0.82)"; d.fillRect(0, 0, VW, VH);
+        d.globalCompositeOperation = "destination-out";
+        const lx = p.fx * T + 8 - ox, ly = p.fy * T + 2 - oy, rad = 62 + Math.sin(now / 300) * 2;
+        const gr = d.createRadialGradient(lx, ly, 8, lx, ly, rad); gr.addColorStop(0, "rgba(0,0,0,1)"); gr.addColorStop(1, "rgba(0,0,0,0)");
+        d.fillStyle = gr; d.fillRect(0, 0, VW, VH);
+        objs.forEach(o => { if (o.light && !o.hidden) { const x = o.x * T + 8 - ox, y = o.y * T + 4 - oy, g2 = d.createRadialGradient(x, y, 2, x, y, 40); g2.addColorStop(0, "rgba(0,0,0,0.9)"); g2.addColorStop(1, "rgba(0,0,0,0)"); d.fillStyle = g2; d.fillRect(x - 40, y - 40, 80, 80); } });
+        ctx.drawImage(dark, 0, 0);
+      }
+      if (map.tint) { ctx.fillStyle = map.tint; ctx.fillRect(0, 0, VW, VH); }
+      if (flakes) {
+        ctx.fillStyle = "#ffffff";
+        flakes.forEach(f => { f[1] += f[2] * 0.4; f[0] += Math.sin(now / 900 + f[1] / 25) * 0.2; if (f[1] > VH) { f[1] = -2; f[0] = Math.random() * VW; } ctx.fillRect(Math.round(f[0] % VW), Math.round(f[1]), 1, 1); });
+      }
+    }
+    function drawExit(e, now) {
+      const X = e.x * T, Y = e.y * T, t = map.tiles[e.y][e.x];
+      const d = e.arrow || (e.y === MH - 1 ? "down" : e.y === 0 ? "up" : e.x === 0 ? "left" : "right");
+      if ("_sd".includes(t)) { ctx.fillStyle = "#5a2a2a"; ctx.fillRect(X + 1, Y + 3, 14, 11); ctx.fillStyle = "#8a4a3a"; ctx.fillRect(X + 2, Y + 4, 12, 9); ctx.fillStyle = "#c8a050"; ctx.fillRect(X + 3, Y + 5, 10, 1); ctx.fillRect(X + 3, Y + 11, 10, 1); }
+      const b = Math.floor(now / 350) % 2;
+      ctx.fillStyle = "#ffd75e";
+      for (let i = 0; i < 3; i++) {
+        const w = 6 - i * 2;
+        if (d === "down") ctx.fillRect(X + 8 - w / 2 - 1 + 1, Y + 6 + i + b, w, 1);
+        else if (d === "up") ctx.fillRect(X + 8 - w / 2, Y + 9 - i - b, w, 1);
+        else if (d === "left") ctx.fillRect(X + 9 - i - b, Y + 8 - w / 2, 1, w);
+        else ctx.fillRect(X + 6 + i + b, Y + 8 - w / 2, 1, w);
+      }
+    }
+    function drawObj(o, now) {
+      const X = o.x * T, Y = o.y * T;
+      if (o.light && !map.dark) glow(ctx, X + 8, Y + 4, "255,200,110", 26, 0.25);
+      if (o.npc) {
+        ctx.fillStyle = "#00000055"; ctx.beginPath(); ctx.ellipse(X + 8, Y + 14, 5, 2, 0, 0, 7); ctx.fill();
+        ctx.drawImage(window.ART.charSprite(o.npc, o.face || "down", 0), X, Y - 9 + (Math.floor(now / 700 + o.x) % 2 ? 0 : 0));
+        return;
+      }
+      if (o.draw) { o.draw(ctx, X, Y, now); return; }
+      if (o.spr) {
+        if (o.block !== false && !o.under && !o.wall) { ctx.fillStyle = "#00000045"; ctx.beginPath(); ctx.ellipse(X + 8 * (o.w || 1), Y + 16 * (o.h || 1) - 2, 7 * (o.w || 1), 2.5, 0, 0, 7); ctx.fill(); }
+        if (o.dim) ctx.globalAlpha = 0.45;
+        ctx.drawImage(spr16(o.spr), X, Y, 16 * (o.w || 1), 16 * (o.h || 1));
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    let last = performance.now(), lastSync = 0;
+    function loop(now) {
+      if (!alive) return;
+      if (!canvas.isConnected) { alive = false; if (ro) ro.disconnect(); return; }
+      if (now - lastSync > 1000) { syncMonsters(); lastSync = now; }
+      update(Math.min(0.05, (now - last) / 1000)); last = now;
+      wander(now);
+      draw(now);
+      raf = requestAnimationFrame(loop);
+    }
+    syncMonsters();
+    raf = requestAnimationFrame(loop);
+    return {
+      destroy() { alive = false; cancelAnimationFrame(raf); if (ro) ro.disconnect(); },
+      dissolve(id) { const m = mons[id]; if (m) { fading.push({ x: m.x, y: m.y, t: performance.now() }); delete mons[id]; } },
+      sync: syncMonsters,
+      goTo,
+      pos: (id) => mons[id] || null,
+      player: () => ({ x: p.x, y: p.y, dir: p.dir }),
+      resize,
+      ground: () => P.ground
+    };
+  };
+  window.createWorld.paint = paint;
+})();
