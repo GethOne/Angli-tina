@@ -275,6 +275,25 @@
     }
   }
 
+  // Strážce prahu (Campbell: Překročení prvního prahu). Angličtina roste s vrstvou.
+  const GUARD = {
+    1: [
+      { who: "narrator", cs: "Když se dotkneš dveří, místnost potemní. Z temného kouta se zvedne vysoká postava v kápi." },
+      { who: "guardian", en: "Stop. I am the Guardian of the door.", cs: "Stůj. Jsem Strážce dveří." },
+      { who: "guardian", en: "You are new here. Are you strong? Show me your words.", cs: "Jsi tu nový. Jsi silný? Ukaž mi svá slova." },
+      { who: "mirror", en: "Do not be afraid. You know these words.", cs: "Neboj se. Tahle slova znáš." }
+    ],
+    2: [
+      { who: "narrator", cs: "U dveří Vstupní haly zhasnou svíčky. Strážce je tu znovu, větší než minule." },
+      { who: "guardian", en: "We meet again. You listen well, but can you answer quickly?", cs: "Zase se potkáváme. Posloucháš dobře, ale umíš odpovědět rychle?" },
+      { who: "guardian", en: "The way down is not easy. Only the words of this room can open it.", cs: "Cesta dolů není snadná. Otevřou ji jen slova této místnosti." },
+      { who: "mentor", en: "I am with you. Take a breath, then begin.", cs: "Jsem s tebou. Nadechni se a začni." }
+    ]
+  };
+  const GUARD_WIN = [
+    { who: "guardian", en: "Good. You are ready. The door is open for you.", cs: "Dobře. Jsi připraven. Dveře jsou pro tebe otevřené." }
+  ];
+
   // ---------- Předměty ----------
   function onObject(roomId, o) {
     const r = R[roomId];
@@ -283,6 +302,13 @@
     if (o.chest) return openChest(roomId, o);
     if (o.door) {
       if (S.story.passed[roomId] && r.next) return enterRoom(r.next);
+      if (doorReady(roomId) && !S.story.passed[roomId] && !(S.story.guard || {})[roomId]) {
+        return dialog(GUARD[roomId] || GUARD[1], () => guardianBattle(roomId, () => {
+          S.story.guard = S.story.guard || {}; S.story.guard[roomId] = 1; save();
+          enterRoom(roomId);
+          setTimeout(() => dialog(GUARD_WIN, () => onObject(roomId, o)), 300);
+        }));
+      }
       if (doorReady(roomId) && !S.story.passed[roomId]) {
         return dialog(r.story.doorOpen, () => {
           S.story.passed[roomId] = 1; save();
@@ -352,7 +378,7 @@
     tea: { en: "calming tea", cs: "uklidňující čaj", icon: "🍵", desc: "V boji vrátí 1 srdce." },
     feather: { en: "feather of insight", cs: "pírko vhledu", icon: "🪶", desc: "V boji ukáže nápovědu k otázce." },
     candle: { en: "candle of courage", cs: "svíčka odvahy", icon: "🕯️", desc: "V boji dá jeden pokus navíc." },
-    shard: { en: "mirror shard", cs: "střep zrcadla", icon: "🪞", desc: "V boji škrtne jednu špatnou odpověď." }
+    shard: { en: "mirror shard", cs: "střep zrcadla", icon: "🪞", desc: "V boji přidá 15 vteřin času." }
   };
   const inv = () => (S.inv = S.inv || {});
   function randomItem() { const k = Object.keys(ITEMS); return k[Math.floor(Math.random() * k.length)]; }
@@ -525,11 +551,11 @@
 
   // ---------- Schopnosti ----------
   const SKILLS = [
-    { id: "empatie", name: "Empatie", icon: "💗", max: 2, desc: "V boji odstraní jednu špatnou odpověď. Počet použití za boj = úroveň." },
-    { id: "vhled", name: "Vhled", icon: "👁️", max: 1, req: "empatie", desc: "V boji ukáže příkladovou větu jako nápovědu. Hádanky mají překlad hned." },
+    { id: "empatie", name: "Empatie", icon: "💗", max: 2, desc: "V boji odhalí další písmeno, kousek věty nebo chybné slovo. Počet použití za boj = úroveň." },
+    { id: "vhled", name: "Vhled", icon: "👁️", max: 1, req: "empatie", desc: "V boji ukáže nápovědu (větu, překlad nebo začátek). Hádanky mají překlad hned." },
     { id: "odvaha", name: "Odvaha", icon: "🛡️", max: 2, desc: "Když se spleteš, dostaneš druhý pokus. Počet za boj = úroveň." },
     { id: "odolnost", name: "Odolnost", icon: "❤️", max: 2, req: "odvaha", desc: "+1 srdce v každém boji za úroveň." },
-    { id: "naslouchani", name: "Naslouchání", icon: "👂", max: 1, desc: "Nápověda prvního písmene, když píšeš anglické slovo." }
+    { id: "naslouchani", name: "Naslouchání", icon: "👂", max: 1, desc: "V boji prozradí první písmeno slova nebo věty." }
   ];
   const skill = (id) => (S.skills && S.skills[id]) || 0;
   const spentPoints = () => Object.values(S.skills || {}).reduce((a, b) => a + b, 0);
@@ -567,28 +593,123 @@
     });
   };
 
-  // ---------- Boj na tahy ----------
-  function distractors(w, field, n) {
-    const pool = allWords().filter(x => x.id !== w.id && x[field] !== w[field]);
-    return shuffle(shuffle(pool.filter(x => x.layer === w.layer)).concat(shuffle(pool)))
-      .filter((x, i, a) => a.findIndex(y => y[field] === x[field]) === i).slice(0, n);
+  // ---------- Boj na tahy (vybavování, čas, smrt) ----------
+  const monster = (id) => D.bestiary.find(m => m.id === id);
+  const pick = (a) => a[Math.floor(Math.random() * a.length)];
+  const coreEn = (w) => w.en.replace(/^to /, "").replace(/[.?!]$/, "");
+  const nWords = (s) => s.trim().split(/\s+/).length;
+  const norm = (s) => String(s).toLowerCase().replace(/[’`´]/g, "'").replace(/^\s*to\s+/, "").replace(/[.,!?;:"]/g, "").replace(/\s+/g, " ").trim();
+  function lev(a, b) {
+    const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+    for (let j = 1; j <= b.length; j++) d[0][j] = j;
+    for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++)
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    return d[a.length][b.length];
   }
-  function makeQuestion(w) {
-    let mode = ["listen", "en2cs", "cs2en", "fill"][Math.floor(Math.random() * 4)];
-    const core = w.en.replace(/^to /, "").replace(/[.?!]$/, "");
-    const re = new RegExp("\\b" + core.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\w*", "i");
-    if (mode === "fill" && (!re.test(w.ex) || core.split(" ").length > 2)) mode = "en2cs";
-    if (mode === "fill") {
-      const answer = w.ex.match(re)[0];
-      return { mode, answer, prompt: `<div class="sentence">${esc(w.ex.replace(re, "_____"))}</div><div class="ex-cs">${esc(w.exCs)}</div>`,
-        opts: shuffle([{ id: w.id, label: answer }].concat(distractors(w, "en", 2).map(x => ({ id: x.id, label: x.en.replace(/^to /, "") })))) };
+  function checkTyped(input, answers) {
+    const x = norm(input), xs = x.replace(/'/g, "");
+    if (!x) return "no";
+    if (answers.some(a => norm(a) === x || norm(a).replace(/'/g, "") === xs)) return "ok";
+    if (answers.some(a => { const y = norm(a); const tol = y.length >= 10 ? 2 : y.length >= 5 ? 1 : 0; return tol && lev(xs, y.replace(/'/g, "")) <= tol; })) return "close";
+    return "no";
+  }
+  const fillRe = (w) => new RegExp("\\b" + coreEn(w).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\w*", "i");
+
+  // Chyba do věty pro Dvojníka: gramatika z prvních lekcí (am/is/are, a/an, do/does, have/has)
+  const SUBJ = ["i", "you", "we", "they"], SUBJ3 = ["he", "she", "it"];
+  function makeError(s) {
+    const t = s.split(" "), cands = [];
+    t.forEach((tok, i) => {
+      const m = tok.match(/^([A-Za-z']+)(.*)$/); if (!m) return;
+      const low = m[1].toLowerCase(), next = (t[i + 1] || "").toLowerCase(), prev = (t[i - 1] || "").toLowerCase().replace(/[^a-z']/g, "");
+      let bad = null;
+      if (low === "am") bad = "is";
+      else if (low === "is") bad = "are";
+      else if (low === "are") bad = "is";
+      else if (low === "was") bad = "were";
+      else if (low === "were") bad = "was";
+      else if (low === "does") bad = "do";
+      else if (low === "doesn't") bad = "don't";
+      else if (low === "don't" && SUBJ.includes(prev)) bad = "doesn't";
+      else if (low === "has" && SUBJ3.includes(prev)) bad = "have";
+      else if (low === "have" && SUBJ.includes(prev)) bad = "has";
+      else if (low === "a" && /^[bcdfgjklmnpqrstvwxyz]/.test(next)) bad = "an";
+      else if (low === "an") bad = "a";
+      else if (low === "my") bad = "me";
+      else if (m[1] === "I" && i === 0) bad = "Me";
+      if (!bad) return;
+      if (/^[A-Z]/.test(m[1])) bad = bad[0].toUpperCase() + bad.slice(1);
+      cands.push({ i, good: m[1], bad, rest: m[2] });
+    });
+    if (!cands.length) return null;
+    const c = pick(cands);
+    const tokens = t.slice(); tokens[c.i] = c.bad + c.rest;
+    return { tokens, i: c.i, good: c.good, bad: c.bad, rest: c.rest };
+  }
+
+  const MODE_OK = {
+    type: w => nWords(coreEn(w)) <= 2,
+    dict: w => nWords(w.en) <= 6,
+    fill: w => nWords(coreEn(w)) <= 2 && fillRe(w).test(w.ex),
+    anagram: w => /^[a-z]{3,10}$/i.test(coreEn(w)),
+    build: w => nWords(w.ex) >= 3,
+    fix: w => !!makeError(w.ex)
+  };
+  const MODE_SECS = { type: 20, dict: 22, fill: 20, anagram: 24, build: 24, fix: 28 };
+  const TIMER = [{ n: "Vypnuto", k: 0 }, { n: "Klidně", k: 1.6 }, { n: "Normálně", k: 1 }, { n: "Ostře", k: 0.7 }];
+  const timerLevel = () => (S.settings.timer == null ? 2 : S.settings.timer);
+
+  function rollMonster(wid) {
+    const w = wordById(wid), layer = Math.max(S.story.layer, w.layer || 1);
+    const pool = D.bestiary.filter(m => !m.boss && m.layer <= layer && m.modes.some(md => MODE_OK[md](w)));
+    const bag = [];
+    pool.forEach(m => { for (let i = 0; i < (m.id === "shadow" ? 3 : 2); i++) bag.push(m.id); });
+    return bag.length ? pick(bag) : "shadow";
+  }
+  function chunksOf(sentence) {
+    const t = sentence.trim().split(/\s+/);
+    while (t.length > 6) { const i = Math.floor(Math.random() * (t.length - 1)); t.splice(i, 2, t[i] + " " + t[i + 1]); }
+    return t;
+  }
+
+  function makeQuestion(w, m, avoid) {
+    let ok = m.modes.filter(md => MODE_OK[md](w));
+    if (!ok.length) ok = ["type", "dict", "build"].filter(md => MODE_OK[md](w));
+    const fresh = ok.filter(md => md !== avoid);
+    const mode = pick(fresh.length ? fresh : ok);
+    const q = { mode, secs: MODE_SECS[mode] };
+    if (mode === "type") {
+      q.answers = [coreEn(w), w.en];
+      q.prompt = `<div class="word">${esc(w.cs)}</div><div class="hint">Napiš anglicky</div>`;
+    } else if (mode === "dict") {
+      q.answers = [w.en, coreEn(w)];
+      q.say = w.en;
+      q.prompt = `<div class="word listen">🎧 ${speakBtn(w.en)}</div><div class="hint">Diktát: napiš, co slyšíš</div>`;
+    } else if (mode === "fill") {
+      const ans = w.ex.match(fillRe(w))[0];
+      q.answers = [ans]; q.say = w.ex;
+      q.prompt = `<div class="sentence">${esc(w.ex.replace(fillRe(w), "_____"))}</div><div class="ex-cs">${esc(w.exCs)}</div><div class="hint">Doplň chybějící slovo</div>`;
+    } else if (mode === "anagram") {
+      const word = coreEn(w).toLowerCase();
+      q.seq = word.split("");
+      let tiles, n = 0; do { tiles = shuffle(q.seq); n++; } while (tiles.join("") === word && n < 20);
+      q.tiles = tiles; q.joiner = ""; q.answers = [word];
+      q.prompt = `<div class="word">${esc(w.cs)}</div><div class="hint">Skřítek zpřeházel písmena. Slož slovo.</div>`;
+    } else if (mode === "build") {
+      const target = w.ex;
+      q.seq = chunksOf(target);
+      let tiles = q.seq.slice();
+      const err = S.story.layer >= 2 && q.seq.length === nWords(target) ? makeError(target) : null;
+      if (err) tiles.push(err.tokens[err.i]);
+      let n = 0; do { tiles = shuffle(tiles); n++; } while (tiles.slice(0, q.seq.length).join(" ") === q.seq.join(" ") && n < 20);
+      q.tiles = tiles; q.joiner = " "; q.answers = [target]; q.secs += q.seq.length * 2; q.say = target;
+      q.prompt = `<div class="ex-cs big-cs">${esc(w.exCs)}</div><div class="hint">Slož větu ve správném pořadí${err ? " (jeden kousek je navíc a špatně)" : ""}</div>`;
+    } else if (mode === "fix") {
+      const e = makeError(w.ex);
+      Object.assign(q, { tokens: e.tokens, badI: e.i, rest: e.rest, answers: [e.good], step: 1, say: w.ex });
+      q.prompt = `<div class="ex-cs">${esc(w.exCs)}</div><div class="hint">Dvojník udělal jednu chybu. Klepni na chybné slovo.</div>`;
     }
-    const field = mode === "cs2en" ? "en" : "cs";
-    return { mode, answer: w.en.replace(/^to /, ""),
-      prompt: mode === "listen" ? `<div class="word listen">🎧 ${speakBtn(w.en)}</div><div class="hint">Stín šeptá slovo. Co znamená?</div>`
-        : mode === "cs2en" ? `<div class="word">${esc(w.cs)}</div><div class="hint">Jak se to řekne anglicky?</div>`
-          : `<div class="word">${esc(w.en)} ${speakBtn(w.en)}</div><div class="hint">Co to znamená?</div>`,
-      opts: shuffle([w].concat(distractors(w, field, 2))).map(x => ({ id: x.id, label: x[field] })) };
+    return q;
   }
 
   let battle = null;
@@ -596,65 +717,100 @@
   function startBattle(sid) {
     const others = shadowIds().filter(x => x !== sid).slice(0, 2);
     act(); practice = false;
-    go("battle", [sid].concat(others));
+    go("battle", { ids: [sid].concat(others) });
   }
   function practiceBattle() {
     const known = shuffle(Object.keys(S.cards).filter(wordById)).slice(0, 3);
     if (!known.length) return toast("Nejdřív objev pár slov v předmětech.");
     act(); practice = true;
-    go("battle", known);
+    go("battle", { ids: known });
+  }
+  function guardianBattle(roomId, onWin) {
+    const ws = shuffle(roomWords(R[roomId]).filter(id => S.cards[id]));
+    if (!ws.length) return onWin();
+    act(); practice = false;
+    go("battle", { boss: roomId, words: ws.slice(0, 6), onWin });
   }
 
-  screens.battle = (ids) => {
-    if (!ids || !ids.length) return go("game");
+  const sprCache = {};
+  function sprImg(name, tint) {
+    const k = name + (tint || "");
+    if (sprCache[k]) return sprCache[k];
+    const c = document.createElement("canvas"); window.drawSprite(c, name, 1);
+    if (tint) { const x = c.getContext("2d"); x.globalCompositeOperation = "source-atop"; x.fillStyle = tint; x.fillRect(0, 0, c.width, c.height); }
+    return (sprCache[k] = c);
+  }
+
+  screens.battle = (cfg) => {
+    if (Array.isArray(cfg)) cfg = { ids: cfg };
+    if (!cfg || (!cfg.ids && !cfg.words)) return go("game");
+    let foes;
+    if (cfg.boss) {
+      const m = monster("wraith");
+      foes = [{ type: "wraith", wid: cfg.words[0], words: cfg.words, wi: 0, hp: m.hp, max: m.hp }];
+    } else {
+      foes = cfg.ids.map(id => { const type = rollMonster(id), m = monster(type); return { type, wid: id, hp: m.hp, max: m.hp }; });
+    }
+    foes.forEach(f => Object.assign(f, { state: "alive", x: 0, hit: 0, retried: false, q: null, prevMode: null }));
     battle = {
-      foes: ids.map((id, i) => ({ id, state: "alive", x: 0, hit: 0, retried: false, failed: false })),
-      cur: 0, hearts: maxHearts(), max: maxHearts(), streak: 0, best: 0, xp: 0, won: 0,
-      uses: { empatie: skill("empatie"), odvaha: skill("odvaha") }, shake: 0, raf: 0, fx: [], loot: []
+      foes, boss: cfg.boss || 0, onWin: cfg.onWin, cur: 0, hearts: maxHearts(), max: maxHearts(), streak: 0, best: 0, xp: 0, won: 0,
+      uses: { empatie: skill("empatie") + (cfg.boss ? 1 : 0), odvaha: skill("odvaha") }, shake: 0, raf: 0, fx: [], loot: [],
+      missed: {}, graded: {}, deadline: 0, tlen: 1, lock: true, met: {}
     };
-    const first = !S.story.seen.battle;
-    h(`<section class="screen battle">
-      <div class="b-top"><b>⚔️ ${practice ? "Cvičný souboj" : "Souboj se stíny"}</b><button class="ghost small" id="flee">Ustoupit</button></div>
-      ${first ? `<p class="note small">Správná odpověď = zásah. Když se spleteš, stín tě zasáhne a uteče. Prohrát se ale nedá, nejhorší je ústup.</p>` : ""}
+    const first = !S.story.seen.battle2;
+    const title = cfg.boss ? "⚔️ Strážce prahu" : practice ? "⚔️ Cvičný souboj" : "⚔️ Souboj";
+    h(`<section class="screen battle ${cfg.boss ? "boss" : ""}">
+      <div class="b-top"><b>${title}</b><button class="ghost small" id="flee">Ustoupit</button></div>
+      ${first ? `<p class="note small">Odpověď teď píšeš sám. Spleteš se, nebo nestihneš čas? Příšera tě zasáhne. Když ti dojdou srdce, padneš a probudíš se u vstupu do místnosti. Přijdeš jen o kořist a XP z tohoto souboje. Délku času změníš v Nastavení.</p>` : ""}
       <div class="b-scene" id="scene"><canvas id="bcv"></canvas></div>
+      <div class="tbar" id="tbar" ${timerLevel() ? "" : "hidden"}><i id="tfill"></i></div>
       <div class="b-stats"><span id="hearts"></span><span id="combo"></span></div>
       <div id="bq" class="obj-panel"></div>
     </section>`);
-    if (first) { S.story.seen.battle = 1; save(); }
-    on("#flee", "click", () => endBattle(true));
+    if (first) { S.story.seen.battle2 = 1; save(); }
+    on("#flee", "click", () => endBattle("flee"));
     const cv = $app.querySelector("#bcv");
     cv.width = 144 * 3; cv.height = 72 * 3;
     const ctx = cv.getContext("2d"); ctx.imageSmoothingEnabled = false;
     const n = battle.foes.length;
-    battle.foes.forEach((f, i) => { f.x = n === 1 ? 72 : 48 + i * (84 / Math.max(1, n - 1)); });
-    const spr = (name) => { const c = document.createElement("canvas"); window.drawSprite(c, name, 1); return c; };
-    const SH = spr("shadow"), PL = spr("player");
+    battle.foes.forEach((f, i) => { f.x = n === 1 ? 88 : 56 + i * (76 / Math.max(1, n - 1)); });
+    const PL = sprImg("player");
+    const tfill = $app.querySelector("#tfill");
     function draw(now) {
       if (!battle || !cv.isConnected) return;
       const B = battle;
+      if (B.deadline && !B.lock) {
+        const left = Math.max(0, B.deadline - now), k = left / B.tlen;
+        if (tfill) { tfill.style.width = (k * 100) + "%"; tfill.className = k < 0.3 ? "low" : ""; }
+        if (left <= 0) resolve("timeout");
+      }
+      if (!battle) return;
       ctx.setTransform(3, 0, 0, 3, B.shake > now ? (Math.random() - 0.5) * 6 : 0, 0);
-      const g = ctx.createLinearGradient(0, 0, 0, 72); g.addColorStop(0, "#1a1235"); g.addColorStop(1, "#3a2a5a");
+      const g = ctx.createLinearGradient(0, 0, 0, 72);
+      g.addColorStop(0, B.boss ? "#120a1e" : "#1a1235"); g.addColorStop(1, B.boss ? "#3a1a2a" : "#3a2a5a");
       ctx.fillStyle = g; ctx.fillRect(-4, 0, 152, 72);
       ctx.fillStyle = "#00000040"; ctx.fillRect(-4, 48, 152, 24);
       B.foes.forEach((f, i) => {
         if (f.state === "gone") return;
+        const m = monster(f.type), img = sprImg(m.spr, m.tint);
         const bob = Math.sin(now / 300 + i) * 1.5;
         ctx.globalAlpha = f.state === "alive" ? 1 : Math.max(0, 1 - (now - f.t) / 600);
-        if (f.state !== "alive" && ctx.globalAlpha <= 0) f.state = "gone";
-        ctx.fillStyle = "#00000055"; ctx.beginPath(); ctx.ellipse(f.x, 44, 9, 3, 0, 0, 7); ctx.fill();
-        const scale = i === B.cur && f.state === "alive" ? 1.6 : 1.3;
-        const w = 16 * scale, dy = f.state === "fled" ? -(now - f.t) / 20 : 0;
-        ctx.drawImage(SH, f.x - w / 2, 42 - w + bob + dy, w, w);
-        if (f.hit > now) { ctx.globalCompositeOperation = "lighter"; ctx.drawImage(SH, f.x - w / 2, 42 - w + bob, w, w); ctx.globalCompositeOperation = "source-over"; }
+        if (f.state !== "alive" && ctx.globalAlpha <= 0) { f.state = "gone"; ctx.globalAlpha = 1; return; }
+        ctx.fillStyle = "#00000055"; ctx.beginPath(); ctx.ellipse(f.x, 46, 9, 3, 0, 0, 7); ctx.fill();
+        const scale = (m.boss ? 2.4 : 1.4) * (i === B.cur && f.state === "alive" ? 1.15 : 1);
+        const w = 16 * scale;
+        ctx.drawImage(img, f.x - w / 2, 46 - w + bob, w, w);
+        if (f.hit > now) { ctx.globalCompositeOperation = "lighter"; ctx.drawImage(img, f.x - w / 2, 46 - w + bob, w, w); ctx.globalCompositeOperation = "source-over"; }
         ctx.globalAlpha = 1;
-        if (i === B.cur && f.state === "alive") {
-          const ay = 8 + Math.sin(now / 200) * 1.5;
-          ctx.fillStyle = "#f2c46d"; ctx.fillRect(f.x - 3, ay, 6, 2); ctx.fillRect(f.x - 1, ay + 2, 2, 2);
+        if (f.state === "alive") {
+          if (f.max > 1) for (let j = 0; j < f.max; j++) { ctx.fillStyle = j < f.hp ? "#f08a8a" : "#00000080"; ctx.fillRect(f.x - f.max * 2 + j * 4, 50, 3, 2); }
+          if (i === B.cur) { const ay = Math.max(1, 46 - w - 6) + Math.sin(now / 200) * 1.5; ctx.fillStyle = "#f2c46d"; ctx.fillRect(f.x - 3, ay, 6, 2); ctx.fillRect(f.x - 1, ay + 2, 2, 2); }
         }
       });
-      ctx.drawImage(PL, 10, 46, 20, 20);
+      ctx.drawImage(PL, 8, 46, 20, 20);
       for (let i = B.fx.length - 1; i >= 0; i--) {
         const p = B.fx[i], k = (now - p.t) / 700;
+        if (k < 0) continue;
         if (k >= 1) { B.fx.splice(i, 1); continue; }
         ctx.fillStyle = p.c;
         for (let j = 0; j < 12; j++) { const a = j / 12 * 6.28; ctx.fillRect(p.x + Math.cos(a) * k * 18, p.y + Math.sin(a) * k * 18, 2, 2); }
@@ -666,116 +822,256 @@
     battleTurn();
   };
 
+  // Když odejdeš z aplikace, čas se zastaví
+  document.addEventListener("visibilitychange", () => {
+    const B = battle; if (!B || !B.deadline || B.lock) return;
+    if (document.hidden) B.pausedLeft = B.deadline - performance.now();
+    else if (B.pausedLeft != null) { B.deadline = performance.now() + B.pausedLeft; B.pausedLeft = null; }
+  });
   function battleStats() {
-    const B = battle;
-    $app.querySelector("#hearts").innerHTML = "❤️".repeat(B.hearts) + "🖤".repeat(B.max - B.hearts);
+    const B = battle, hv = Math.max(0, B.hearts);
+    $app.querySelector("#hearts").innerHTML = "❤️".repeat(hv) + "🖤".repeat(Math.max(0, B.max - hv));
     $app.querySelector("#combo").textContent = B.streak >= 2 ? `Combo ×${B.streak}` : "";
   }
-  function battleTurn() {
+  const alive = () => battle.foes.filter(f => f.state === "alive");
+  function startTimer(extra) {
+    const B = battle, k = TIMER[timerLevel()].k;
+    if (!k) { B.deadline = 0; return; }
+    const m = monster(B.foes[B.cur].type);
+    B.tlen = (B.foes[B.cur].q.secs * k * (m.tf || 1) + (extra || 0)) * 1000;
+    B.deadline = performance.now() + B.tlen;
+  }
+
+  function battleTurn(keepTime) {
     const B = battle;
     battleStats();
-    while (B.cur < B.foes.length && B.foes[B.cur].state !== "alive") B.cur++;
-    if (B.cur >= B.foes.length || B.hearts <= 0) return endBattle(false);
-    const f = B.foes[B.cur], w = wordById(f.id);
-    const q = f.q || (f.q = makeQuestion(w));
+    if (B.hearts <= 0) return endBattle("dead");
+    if (!alive().length) return endBattle("win");
+    if (B.foes[B.cur].state !== "alive") B.cur = B.foes.indexOf(alive()[0]);
+    const f = B.foes[B.cur], w = wordById(f.wid), m = monster(f.type);
+    const q = f.q || (f.q = makeQuestion(w, m, f.prevMode));
     const p = $app.querySelector("#bq");
-    p.innerHTML = `<div class="kicker">Stín ${B.cur + 1} / ${B.foes.length}</div><div class="card shadow-card">${q.prompt}</div>
-      <div class="opts">${q.opts.map(o => `<button class="opt" data-id="${esc(o.id)}">${esc(o.label)}</button>`).join("")}</div>
+    const taunt = !B.met[B.cur] ? pick(m.taunts) : null; B.met[B.cur] = 1;
+    const typed = ["type", "dict", "fill"].includes(q.mode) || (q.mode === "fix" && q.step === 2);
+    const tiles = q.mode === "anagram" || q.mode === "build";
+    q.placed = [];
+    p.innerHTML = `<div class="kicker">${esc(m.cs)} · <i>${esc(m.en)}</i>${f.max > 1 ? ` · ${"♥".repeat(f.hp)}` : ""}${B.foes.length > 1 ? ` · ${B.cur + 1}/${B.foes.length}` : ""}</div>
+      ${taunt ? `<div class="taunt">„${esc(taunt[0])}“ ${speakBtn(taunt[0], false)} <span class="soft small">${esc(taunt[1])}</span></div>` : ""}
+      <div class="card shadow-card">${q.prompt}
+        ${q.mode === "fix" ? `<div class="fixline">${q.tokens.map((t, i) => `<button class="tok ${q.step === 2 && i === q.badI ? "marked" : ""}" data-i="${i}" ${q.step === 2 ? "disabled" : ""}>${esc(t)}</button>`).join(" ")}</div>` : ""}
+      </div>
+      ${typed ? `<form id="ansF" class="ans"><input id="ans" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" placeholder="${q.mode === "fix" ? "Napiš správné slovo" : "Napiš anglicky…"}" aria-label="Odpověď"><button class="primary" aria-label="Odeslat">⚔️</button></form>` : ""}
+      ${tiles ? `<div class="slots" id="slots"></div><div class="tiles" id="tiles">${q.tiles.map((t, i) => `<button class="tile" data-t="${i}">${esc(t)}</button>`).join("")}</div>
+        <button class="ghost small" id="undo">⌫ Vrátit</button>` : ""}
       <div class="sk-bar">
-        ${skill("empatie") ? `<button class="ghost small" id="useEmp" ${B.uses.empatie ? "" : "disabled"}>💗 Empatie (${B.uses.empatie})</button>` : ""}
+        ${skill("empatie") || B.uses.empatie ? `<button class="ghost small" id="useEmp" ${B.uses.empatie ? "" : "disabled"}>💗 Odhalit (${B.uses.empatie})</button>` : ""}
         ${skill("vhled") ? `<button class="ghost small" id="useVhl">👁️ Vhled</button>` : ""}
-        ${skill("naslouchani") && (q.mode === "cs2en" || q.mode === "fill") ? `<button class="ghost small" id="useNas">👂 První písmeno</button>` : ""}
+        ${skill("naslouchani") && (typed || tiles) ? `<button class="ghost small" id="useNas">👂 První písmeno</button>` : ""}
         ${skill("odvaha") || B.uses.odvaha ? `<span class="small soft">🛡️ Odvaha: ${B.uses.odvaha}</span>` : ""}
       </div>
-      ${Object.keys(ITEMS).some(k => inv()[k]) ? `<div class="sk-bar items">${Object.keys(ITEMS).filter(k => inv()[k]).map(k => `<button class="ghost small" data-item="${k}" title="${esc(ITEMS[k].cs)}">${ITEMS[k].icon} ${inv()[k]}</button>`).join("")}</div>` : ""}<div id="skHint" class="ex-cs"></div><div id="after"></div>`;
+      ${Object.keys(ITEMS).some(k => inv()[k]) ? `<div class="sk-bar items">${Object.keys(ITEMS).filter(k => inv()[k]).map(k => `<button class="ghost small" data-item="${k}" title="${esc(ITEMS[k].cs)}">${ITEMS[k].icon} ${inv()[k]}</button>`).join("")}</div>` : ""}
+      <div id="skHint" class="ex-cs"></div><div id="after"></div>`;
     bindSpeak(p);
-    if (q.mode === "listen" || q.mode === "en2cs") speak(w.en);
-    on("#useEmp", "click", e => {
-      const wrong = [...p.querySelectorAll(".opt")].filter(b => b.dataset.id !== w.id && !b.disabled);
-      if (!wrong.length || !B.uses.empatie) return;
-      B.uses.empatie--; wrong[0].disabled = true; wrong[0].classList.add("gone");
-      e.currentTarget.textContent = `💗 Empatie (${B.uses.empatie})`; if (!B.uses.empatie) e.currentTarget.disabled = true;
+    B.lock = false;
+    if (q.mode === "dict") speak(q.say);
+    if (!keepTime) startTimer(q.mode === "dict" ? 1.5 : 0);
+    const input = p.querySelector("#ans");
+    if (input) { input.focus(); on("#ansF", "submit", e => { e.preventDefault(); if (!input.value.trim()) return; resolve(checkTyped(input.value, q.answers), input.value); }, p); }
+    if (tiles) bindTiles(p, q);
+    on(".tok", "click", e => {
+      if (B.lock) return;
+      const i = +e.currentTarget.dataset.i;
+      if (i === q.badI) { q.step = 2; buzz("ok"); if (B.deadline) { B.deadline += 6000; B.tlen += 6000; } battleTurn(true); }
+      else resolve("no", q.tokens[i]);
     }, p);
-    on("#useVhl", "click", () => { p.querySelector("#skHint").textContent = q.mode === "fill" ? w.cs : w.ex.replace(new RegExp(w.en.replace(/^to /, ""), "i"), "…"); }, p);
-    on("#useNas", "click", () => { p.querySelector("#skHint").textContent = "Začíná na: " + q.answer[0].toUpperCase(); }, p);
+    const clue = () => {
+      const blank = w.ex.replace(fillRe(w), "…");
+      return { type: blank, dict: w.cs, fill: w.cs, anagram: blank, build: "Začíná: " + (q.seq ? q.seq[0] : ""), fix: q.step === 2 ? "Správně: " + q.answers[0][0] + "…" : "Chyba bývá ve slovese (am/is/are, do/does) nebo ve členu (a/an)." }[q.mode];
+    };
+    const hintEl = p.querySelector("#skHint");
+    on("#useEmp", "click", e => {
+      if (!B.uses.empatie || B.lock) return;
+      if (!reveal(p, q)) return;
+      B.uses.empatie--;
+      e.currentTarget.textContent = `💗 Odhalit (${B.uses.empatie})`; if (!B.uses.empatie) e.currentTarget.disabled = true;
+    }, p);
+    on("#useVhl", "click", () => { hintEl.textContent = clue(); }, p);
+    on("#useNas", "click", () => { hintEl.textContent = "Začíná na: " + (tiles ? q.seq[0] : q.answers[0])[0].toUpperCase(); }, p);
     on("[data-item]", "click", e => {
-      const k = e.currentTarget.dataset.item; if (!inv()[k]) return;
+      const k = e.currentTarget.dataset.item; if (!inv()[k] || B.lock) return;
       if (k === "tea" && B.hearts >= B.max) return toast("Srdce máš plná.");
-      if (k === "shard") { const wrong = [...p.querySelectorAll(".opt")].filter(b => b.dataset.id !== w.id && !b.disabled); if (!wrong.length) return; wrong[0].disabled = true; wrong[0].classList.add("gone"); }
+      if (k === "shard" && !B.deadline) return toast("Čas je vypnutý, střep teď nepotřebuješ.");
       if (k === "tea") { B.hearts++; battleStats(); }
-      if (k === "feather") p.querySelector("#skHint").textContent = q.mode === "fill" ? w.cs : w.ex.replace(new RegExp(w.en.replace(/^to /, ""), "i"), "…");
-      if (k === "candle") { B.uses.odvaha++; }
+      if (k === "feather") hintEl.textContent = clue();
+      if (k === "candle") B.uses.odvaha++;
+      if (k === "shard") { B.deadline += 15000; B.tlen += 15000; }
       inv()[k]--; save(); buzz("ok"); toast(ITEMS[k].icon + " " + ITEMS[k].cs);
       e.currentTarget.textContent = ITEMS[k].icon + " " + inv()[k]; if (!inv()[k]) e.currentTarget.disabled = true;
     }, p);
-    on(".opt", "click", e => answerBattle(e.currentTarget, f, w, q), p);
   }
 
-  function answerBattle(btn, f, w, q) {
-    const B = battle, p = $app.querySelector("#bq"), now = performance.now();
-    const ok = btn.dataset.id === w.id;
-    if (!ok && B.uses.odvaha > 0 && !f.retried) {
-      B.uses.odvaha--; f.retried = true; f.failed = true;
-      btn.disabled = true; btn.classList.add("wrong"); buzz("bad");
+  function bindTiles(p, q) {
+    const slots = p.querySelector("#slots");
+    const render = () => {
+      slots.innerHTML = q.placed.map((ti, j) => `<button class="tile placed" data-j="${j}">${esc(q.tiles[ti])}</button>`).join("") || `<span class="soft small">Klepej na kousky ve správném pořadí</span>`;
+      p.querySelectorAll("#tiles .tile").forEach(b => { b.disabled = q.placed.includes(+b.dataset.t); });
+      slots.querySelectorAll(".placed").forEach(b => b.onclick = () => { if (battle.lock) return; q.placed.splice(+b.dataset.j); render(); });
+      if (q.placed.length === q.seq.length) {
+        const got = q.placed.map(ti => q.tiles[ti]).join(q.joiner);
+        resolve(got === q.seq.join(q.joiner) ? "ok" : "no", got);
+      }
+    };
+    q.render = render;
+    p.querySelectorAll("#tiles .tile").forEach(b => b.onclick = () => { if (battle.lock || q.placed.includes(+b.dataset.t)) return; q.placed.push(+b.dataset.t); render(); });
+    on("#undo", "click", () => { if (battle.lock) return; q.placed.pop(); render(); }, p);
+    render();
+  }
+  // Empatie: odhalí další písmeno / kousek / chybné slovo
+  function reveal(p, q) {
+    if (q.seq) {
+      let n = 0; while (n < q.placed.length && q.tiles[q.placed[n]] === q.seq[n]) n++;
+      q.placed.splice(n);
+      const ti = q.tiles.findIndex((t, i) => t === q.seq[n] && !q.placed.includes(i));
+      if (ti < 0) return false;
+      q.placed.push(ti); q.render(); return true;
+    }
+    if (q.mode === "fix" && q.step === 1) { p.querySelector(`.tok[data-i="${q.badI}"]`).classList.add("marked"); return true; }
+    const input = p.querySelector("#ans"); if (!input) return false;
+    const a = q.answers[0];
+    let n = 0; while (n < input.value.length && n < a.length && input.value[n].toLowerCase() === a[n].toLowerCase()) n++;
+    if (n >= a.length) return false;
+    input.value = a.slice(0, n + 1); input.focus(); return true;
+  }
+
+  function gradeOnce(id, g) { const B = battle; if (B.graded[id]) return; B.graded[id] = 1; grade(id, g); }
+
+  function resolve(res, given) {
+    const B = battle; if (!B || B.lock) return;
+    const f = B.foes[B.cur], m = monster(f.type), q = f.q, w = wordById(f.wid);
+    const p = $app.querySelector("#bq"), now = performance.now();
+    const ok = res === "ok" || res === "close";
+    if (!ok && res !== "timeout" && B.uses.odvaha > 0 && !f.retried) {
+      B.uses.odvaha--; f.retried = true; B.missed[f.wid] = 1; buzz("bad");
       p.querySelector("#after").innerHTML = `<div class="feedback no">🛡️ Odvaha tě chrání. Zkus to znovu.</div>`;
+      const input = p.querySelector("#ans"); if (input) { input.value = ""; input.focus(); }
+      if (q.seq) { q.placed = []; q.render(); }
       return;
     }
-    p.querySelectorAll(".opt").forEach(b => { b.disabled = true; if (b.dataset.id === w.id) b.classList.add("right"); });
+    B.lock = true; B.deadline = 0;
+    p.querySelectorAll("#ans, #ansF button, .tile, .tok, #undo, [data-item], #useEmp").forEach(b => { b.disabled = true; });
+    const answerText = q.mode === "fix" ? q.tokens.map((t, i) => i === q.badI ? `<b>${esc(q.answers[0] + q.rest)}</b>` : esc(t)).join(" ")
+      : q.mode === "build" ? esc(q.answers[0]) : `<b>${esc(q.answers[0])}</b>`;
+    let msg;
     if (ok) {
-      B.streak++; B.best = Math.max(B.best, B.streak); B.won++;
-      if (!practice) { st().kills++; st().bestCombo = Math.max(st().bestCombo, B.streak); save(); }
-      const gain = 4 + (B.streak >= 3 ? 2 : 0);
-      B.xp += gain;
-      grade(f.id, f.failed ? 1 : 3);
-      f.state = "dead"; f.t = now; f.hit = now + 150;
-      B.fx.push({ x: f.x, y: 30, t: now, c: "#f2c46d", txt: B.streak >= 3 ? "KRIT!" : "-1" });
-      if (!practice && Math.random() < 0.3) { const it = randomItem(); B.loot.push(it); giveItem(it); B.fx.push({ x: f.x, y: 40, t: now + 200, c: "#5fd3a0", txt: ITEMS[it].icon }); }
-      buzz(B.streak >= 3 ? "win" : "ok");
+      B.streak++; B.best = Math.max(B.best, B.streak);
+      const crit = B.streak >= 3 && res === "ok";
+      f.hp = Math.max(0, f.hp - (crit ? 2 : 1)); f.hit = now + 150;
+      gradeOnce(f.wid, B.missed[f.wid] ? 1 : 3);
+      B.xp += 3 + (crit ? 2 : 0);
+      B.fx.push({ x: f.x, y: 26, t: now, c: "#f2c46d", txt: crit ? "KRIT!" : "-1" });
+      buzz(crit ? "win" : "ok");
+      if (f.hp <= 0) {
+        f.state = "dead"; f.t = now; B.won++;
+        if (!practice) {
+          st().kills++; st().bestCombo = Math.max(st().bestCombo, B.streak);
+          S.bestiary = S.bestiary || {}; S.bestiary[f.type] = (S.bestiary[f.type] || 0) + 1; save();
+          if (Math.random() < 0.3 || m.boss) { const it = randomItem(); B.loot.push(it); B.fx.push({ x: f.x, y: 40, t: now + 200, c: "#5fd3a0", txt: ITEMS[it].icon }); }
+        }
+        msg = `${crit ? "Kritický zásah!" : "Zásah!"} ${m.cs} se rozplynul.`;
+      } else {
+        msg = crit ? "Kritický zásah!" : "Zásah!";
+        if (f.words) { f.wi = (f.wi + 1) % f.words.length; f.wid = f.words[f.wi]; msg += " Strážce mění podobu."; }
+        f.prevMode = q.mode; f.q = null;
+      }
+      if (res === "close") msg += " Skoro přesně, správně se píše:";
     } else {
-      btn.classList.add("wrong");
-      B.streak = 0; B.hearts--; B.shake = now + 350;
-      grade(f.id, 1);
-      f.state = "fled"; f.t = now;
-      B.fx.push({ x: 20, y: 52, t: now, c: "#f08a8a", txt: "-❤" });
+      B.streak = 0;
+      const dmg = res === "timeout" ? (m.tdmg || m.dmg) : m.dmg;
+      B.hearts -= dmg; B.shake = now + 350;
+      B.missed[f.wid] = 1; gradeOnce(f.wid, 1);
+      B.fx.push({ x: 18, y: 52, t: now, c: "#f08a8a", txt: dmg > 1 ? "-❤❤" : "-❤" });
       buzz("bad");
+      msg = res === "timeout" ? `Čas vypršel. ${m.cs} útočí!` : `${m.cs} tě zasáhl.`;
+      if (given && q.mode !== "build" && q.mode !== "anagram") msg += ` Napsal jsi: „${esc(given)}“.`;
+      f.prevMode = q.mode; f.q = null; f.retried = false;
     }
-    if (q.mode === "fill") speak(w.ex);
+    speak(q.say || w.en);
     battleStats();
-    p.querySelector("#after").innerHTML = `<div class="feedback ${ok ? "ok" : "no"}">${ok ? (B.streak >= 3 ? "Kritický zásah! Stín se rozplynul." : "Zásah! Stín se rozplynul.") : "Stín tě zasáhl a utekl. Vrátí se později."}
-      <div class="fb-word"><b>${esc(w.en)}</b> = ${esc(w.cs)}</div></div><button class="primary" id="cont">Dál</button>`;
-    on("#cont", "click", () => { B.cur++; battleTurn(); }, p);
+    const dead = B.hearts <= 0;
+    p.querySelector("#after").innerHTML = `<div class="feedback ${ok ? "ok" : "no"}">${msg}
+      <div class="fb-word">${answerText} ${speakBtn(q.say || w.en, false)}</div><div class="soft small">${esc(w.en)} = ${esc(w.cs)}</div></div>
+      <button class="primary" id="cont">${dead ? "☠ Dál" : "Dál"}</button>`;
+    bindSpeak(p.querySelector("#after"));
+    const cont = p.querySelector("#cont"); if (cont.scrollIntoView) cont.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    on("#cont", "click", () => {
+      if (!battle) return;
+      const list = alive();
+      if (list.length) B.cur = B.foes.indexOf(list.find(x => B.foes.indexOf(x) > B.cur) || list[0]);
+      battleTurn();
+    }, p);
   }
 
-  function endBattle(fled) {
+  function endBattle(kind) {
     const B = battle; if (!B) return go("game");
     cancelAnimationFrame(B.raf);
-    const win = !fled && B.hearts > 0 && B.won === B.foes.length;
-    if (win) B.xp += 5;
-    if (win && !practice && !B.loot.length) { const it = randomItem(); B.loot.push(it); giveItem(it); }
     battle = null;
-    if (B.xp) addXp(B.xp);
+    const win = kind === "win", dead = kind === "dead";
+    if (win) B.xp += B.boss ? 25 : 5;
+    if (win && !practice && !B.loot.length) B.loot.push(randomItem());
+    if (dead) { if (!practice) { st().deaths = (st().deaths || 0) + 1; save(); } }
+    else { B.loot.forEach(it => giveItem(it)); if (B.xp) addXp(B.xp); }
     const p = $app.querySelector("#bq");
-    p.innerHTML = `<div class="b-result">
-      <div class="glyph">${win ? "✦" : "☾"}</div>
-      <h2>${win ? "Vítězství!" : fled ? "Ustoupil jsi" : B.hearts > 0 ? "Souboj skončil" : "Nabíráš síly"}</h2>
-      <p class="soft">${win ? "Všechny stíny se rozplynuly ve světle." : "Nevadí. Stíny, které utekly, se vrátí a dostaneš další šanci."}</p>
-      <div class="stats-row"><div><b>+${B.xp}</b><small>XP</small></div><div><b>${B.won}/${B.foes.length}</b><small>stínů</small></div><div><b>×${B.best}</b><small>nejlepší combo</small></div></div>
-      ${B.loot.length ? `<div class="kicker">Kořist</div><div class="loot">${B.loot.map(itemLine).join("")}</div>` : ""}
-      ${freePoints() ? `<button class="ghost" id="toSkills">🌳 Máš volný bod schopností</button>` : ""}
-      <button class="primary big" id="backRoom">Zpět do místnosti</button></div>`;
+    const tb = $app.querySelector("#tbar"); if (tb) tb.hidden = true;
+    const deathLine = pick([["You fall into the dark...", "Padáš do tmy..."], ["The shadows are strong today.", "Stíny jsou dnes silné."], ["Rest. Then try again.", "Odpočiň si. Pak to zkus znovu."]]);
+    p.innerHTML = `<div class="b-result ${dead ? "dead" : ""}">
+      <div class="glyph">${win ? "✦" : dead ? "☠" : "☾"}</div>
+      <h2>${win ? (B.boss ? "Strážce poražen!" : "Vítězství!") : dead ? "Padl jsi" : "Ustoupil jsi"}</h2>
+      ${dead ? `<div class="taunt">„${esc(deathLine[0])}“ ${speakBtn(deathLine[0], false)} <span class="soft small">${esc(deathLine[1])}</span></div>
+        <p class="soft">${practice ? "Byl to jen trénink, nic jsi neztratil." : `Probudíš se u vstupu do místnosti. ${B.xp ? `Kořist a ${B.xp} XP z tohoto souboje se rozplynuly.` : "Kořist z tohoto souboje se rozplynula."} Slova ti zůstávají a příšery se vrátí.`}</p>`
+        : `<p class="soft">${win ? (B.boss ? "Práh je volný. Můžeš projít dál." : "Všechny příšery se rozplynuly ve světle.") : "Příšery, které zůstaly, se vrátí a dostaneš další šanci."}</p>`}
+      <div class="stats-row"><div><b>${dead ? 0 : "+" + B.xp}</b><small>XP</small></div><div><b>${B.won}/${B.foes.length}</b><small>poražených</small></div><div><b>×${B.best}</b><small>nejlepší combo</small></div></div>
+      ${B.loot.length && !dead ? `<div class="kicker">Kořist</div><div class="loot">${B.loot.map(itemLine).join("")}</div>` : ""}
+      ${freePoints() && !dead ? `<button class="ghost" id="toSkills">🌳 Máš volný bod schopností</button>` : ""}
+      <button class="primary big" id="backRoom">${dead ? "Probudit se" : win && B.boss ? "Projít prahem" : "Zpět do místnosti"}</button></div>`;
     $app.querySelector("#flee").hidden = true;
-    if (win) buzz("win");
+    if (win) buzz("win"); else if (dead) buzz("bad");
     bindSpeak(p);
-    on("#backRoom", "click", () => go("game"), p);
+    on("#backRoom", "click", () => { if (win && B.onWin) B.onWin(); else go("game"); }, p);
     on("#toSkills", "click", () => go("skills"), p);
   }
+
+  // ---------- Bestiář ----------
+  screens.bestiary = () => {
+    const seen = S.bestiary || {};
+    h(`<section class="screen">${back("menu", "Menu")}<h1>Bestiář duše</h1>
+      <p class="soft">Příšery, které v duši žijí. Místo kostek rozhoduje tvoje angličtina. Popisy jsou anglicky, překlad pod nimi.</p>
+      <div class="bestiary">${D.bestiary.map(m => {
+        const known = seen[m.id] || m.id === "shadow";
+        return `<div class="beast ${known ? "" : "unknown"}">
+          <canvas class="beast-img" data-spr="${m.spr}" data-tint="${m.tint || ""}"></canvas>
+          <div class="beast-body">
+            <div><b>${known ? esc(m.cs) : "???"}</b> ${known ? `<i class="soft">${esc(m.en)}</i>` : ""} <span class="small soft">· vrstva ${m.layer}${m.boss ? " · boss" : ""} · ${"♥".repeat(m.hp)}</span></div>
+            ${known ? `<div class="beast-en">${esc(m.lore)} ${speakBtn(m.lore, false)}</div><div class="ex-cs">${esc(m.loreCs)}</div>
+              <div class="small gold">⚔️ ${esc(m.tip)}</div><div class="small soft">Poraženo: ${seen[m.id] || 0}</div>` : `<div class="small soft">Ještě jsi ho nepotkal.</div>`}
+          </div></div>`;
+      }).join("")}</div>
+      <p class="small soft">Typy příšer jsou inspirované dokumentem System Reference Document 5.1 (Wizards of the Coast, licence CC BY 4.0). Popisy a příběh jsou vlastní.</p>
+    </section>`);
+    bindBack(); bindSpeak($app);
+    $app.querySelectorAll(".beast-img").forEach(c => {
+      const img = sprImg(c.dataset.spr, c.dataset.tint || null);
+      c.width = 48; c.height = 48; const x = c.getContext("2d"); x.imageSmoothingEnabled = false;
+      if (c.closest(".unknown")) x.filter = "brightness(0)";
+      x.drawImage(img, 0, 0, 48, 48);
+    });
+  };
 
   // ---------- Dialogy příběhu ----------
   function dialog(lines, done) {
     const box = document.getElementById("dialog"); if (!box) return done && done();
     let i = 0;
-    const portrait = { mirror: "mirror", mentor: "mentor", narrator: null };
-    const name = { mirror: "Zrcadlo", mentor: "Průvodkyně", narrator: "" };
+    const portrait = { mirror: "mirror", mentor: "mentor", guardian: "wraith", narrator: null };
+    const name = { mirror: "Zrcadlo", mentor: "Průvodkyně", guardian: "Strážce prahu", narrator: "" };
     function show() {
       const l = lines[i];
       box.hidden = false;
@@ -805,6 +1101,7 @@
         <button class="list-item" data-go="world"><b>🗺️ Krajina duše</b><small>Mapa světa, chůze mezi místy</small></button>
         <button class="list-item" data-go="quests"><b>❗ Úkoly</b><small>${activeQuests().length} rozpracovaných</small></button>
         <button class="list-item" data-go="bag"><b>🎒 Batoh</b><small>Předměty a relikvie</small></button>
+        <button class="list-item" data-go="bestiary"><b>👹 Bestiář</b><small>Příšery duše a jak je porazit</small></button>
         <button class="list-item" data-go="skills"><b>🌳 Strom schopností</b><small>${freePoints() ? "Volné body: " + freePoints() : "Empatie, Vhled, Odvaha…"}</small></button>
         <button class="list-item" data-go="journey"><b>🧭 Cesta hrdiny</b><small>${esc(window.JOURNEY[S.story.stage])}</small></button>
         <button class="list-item" data-go="map"><b>🧩 Přehled vrstev</b><small>Slova a hádanky v každé vrstvě</small></button>
@@ -952,6 +1249,11 @@
         <label class="row"><span>Zvuky</span><input type="checkbox" id="snd" ${st.sound ? "checked" : ""}></label>
       </div>
       <div class="panel">
+        <label>Čas na odpověď v boji</label>
+        <div class="seg">${TIMER.map((t, i) => `<button data-timer="${i}" class="${i === timerLevel() ? "on" : ""}">${t.n}</button>`).join("")}</div>
+        <p class="soft small">Klidně = o 60 % víc času. Vypnuto = bez časovače, příšery útočí jen při chybě.</p>
+      </div>
+      <div class="panel">
         <label>Nových slov denně (doporučení)</label>
         <div class="seg">${[3, 4, 5].map(n => `<button data-new="${n}" class="${n === st.newPerDay ? "on" : ""}">${n}</button>`).join("")}</div>
         <label class="row"><span>Připomínka</span><input type="time" id="rem" value="${st.reminder}"></label>
@@ -969,11 +1271,12 @@
         <input type="file" id="impFile" accept="application/json" hidden>
       </div>
       <button class="link-danger" id="reset">Smazat všechen progres</button>
-      <p class="soft small center">Do hloubi duše · verze 2 (místnosti)</p>
+      <p class="soft small center">Do hloubi duše · verze 2.4 (boj psaním)</p>
     </section>`);
     bindBack();
     on("#vib", "input", e => { st.vib = +e.target.value; $app.querySelector("#vibName").textContent = VIB_NAMES[st.vib]; save(); buzz("ok"); });
     on("#snd", "change", e => { st.sound = e.target.checked; save(); });
+    on("[data-timer]", "click", e => { st.timer = +e.currentTarget.dataset.timer; save(); screens.settings(); });
     on("[data-new]", "click", e => { st.newPerDay = +e.currentTarget.dataset.new; save(); screens.settings(); });
     on("#rem", "change", e => { st.reminder = e.target.value; save(); });
     on("[data-pause]", "click", e => { S.pausedUntil = Date.now() + (+e.currentTarget.dataset.pause) * DAY; save(); screens.settings(); });
@@ -995,6 +1298,6 @@
   // ---------- Offline ----------
   if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js").catch(() => {});
 
-  window.__duse = { get state() { return S; }, go, get game() { return game; }, nextStep, riddleState };
+  window.__duse = { get state() { return S; }, go, get game() { return game; }, nextStep, riddleState, get battle() { return battle; }, makeError, checkTyped };
   go("game");
 })();
