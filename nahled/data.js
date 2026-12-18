@@ -69,6 +69,50 @@ window.DATA = {
 
   texts: [
     {
+      id: "s1", layer: 1, story: true, title: "Dopis od Mary", titleEn: "Mara's letter",
+      sentences: [
+        ["Dear traveller,", "Milý pocestný,"],
+        ["My name is Mara. This is my inn, the Sleepy Fox.", "Jmenuji se Mara. Tohle je můj hostinec U Ospalé lišky."],
+        ["It is summer, but it is cold and it snows.", "Je léto, ale je zima a sněží."],
+        ["People in Oakvale are tired and afraid.", "Lidé v Oakvale jsou unavení a mají strach."],
+        ["At night, I hear rats in the cellar.", "V noci slyším ve sklepě krysy."],
+        ["They are big, and they are not normal rats.", "Jsou velké a nejsou to normální krysy."],
+        ["Elin says: the rats eat words.", "Elin říká: ty krysy požírají slova."],
+        ["When people forget their words, they cannot talk about their feelings.", "Když lidé zapomenou svá slova, nemůžou mluvit o svých pocitech."],
+        ["Please help us.", "Prosím, pomoz nám."],
+        ["Mara", "Mara"]
+      ],
+      glossary: { dear: "milý", traveller: "pocestný", name: "jméno", inn: "hostinec", summer: "léto", but: "ale", cold: "studený, zima", snows: "sněží", people: "lidé", night: "noc", hear: "slyším", rats: "krysy", cellar: "sklep", big: "velký", normal: "normální", says: "říká", eat: "jedí, požírají", forget: "zapomenou", their: "jejich, svoje", words: "slova", cannot: "nemůžou", talk: "mluvit", about: "o", feelings: "pocity", please: "prosím", help: "pomoct", us: "nám" }
+    },
+    {
+      id: "s2", layer: 1, story: true, title: "Legenda o bílém drakovi", titleEn: "The legend of the white dragon",
+      sentences: [
+        ["Long ago, a white dragon lived in the mountains.", "Kdysi dávno žil v horách bílý drak."],
+        ["His name was Frost.", "Jmenoval se Mráz."],
+        ["Frost was not evil. He was very sad and very lonely.", "Mráz nebyl zlý. Byl velmi smutný a velmi osamělý."],
+        ["Nobody talked to him, because everybody was afraid.", "Nikdo s ním nemluvil, protože se všichni báli."],
+        ["His heart became ice, and his breath became snow.", "Jeho srdce se změnilo v led a jeho dech ve sníh."],
+        ["Now the snow comes to Oakvale, even in summer.", "Teď sníh přichází do Oakvale, i v létě."],
+        ["An old song says: a true word can melt ice.", "Stará píseň říká: pravdivé slovo dokáže rozpustit led."],
+        ["Who can find the true words?", "Kdo najde ta pravdivá slova?"]
+      ],
+      glossary: { long: "dlouho", ago: "před (časem)", "long ago": "kdysi dávno", white: "bílý", dragon: "drak", lived: "žil", mountains: "hory", his: "jeho", was: "byl", evil: "zlý", very: "velmi", nobody: "nikdo", talked: "mluvil", him: "jemu, s ním", everybody: "všichni", heart: "srdce", became: "stal se, změnil se", ice: "led", breath: "dech", snow: "sníh", now: "teď", comes: "přichází", even: "dokonce, i", old: "starý", song: "píseň", true: "pravdivý", word: "slovo", can: "může, dokáže", melt: "roztát, rozpustit", who: "kdo", find: "najít" }
+    },
+    {
+      id: "s3", layer: 2, story: true, title: "Kronika cechu", titleEn: "The Guild of Healers",
+      sentences: [
+        ["The Guild of Healers is very old.", "Cech léčitelů je velmi starý."],
+        ["Here, healers listen to people.", "Tady léčitelé naslouchají lidem."],
+        ["They do not use swords. They use words.", "Nepoužívají meče. Používají slova."],
+        ["A healer asks: How do you feel? What do you need?", "Léčitel se ptá: Jak se cítíš? Co potřebuješ?"],
+        ["A healer does not judge. A healer is patient.", "Léčitel nesoudí. Léčitel je trpělivý."],
+        ["Every week, people come here with their stories.", "Každý týden sem lidé přicházejí se svými příběhy."],
+        ["Elin is the youngest healer in the guild.", "Elin je nejmladší léčitelka v cechu."],
+        ["She believes that the dragon needs a healer, too.", "Věří, že i drak potřebuje léčitele."]
+      ],
+      glossary: { guild: "cech", healers: "léčitelé", healer: "léčitel", old: "starý", listen: "naslouchat", use: "používat", swords: "meče", asks: "ptá se", judge: "soudit", patient: "trpělivý", every: "každý", week: "týden", come: "přicházejí", stories: "příběhy", youngest: "nejmladší", believes: "věří", too: "také" }
+    },
+    {
       id: "t1", layer: 1, title: "První sezení", titleEn: "The first session",
       sentences: [
         ["Anna is a therapist.", "Anna je terapeutka."],

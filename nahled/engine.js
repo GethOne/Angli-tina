@@ -196,6 +196,26 @@
         } else drawObj(it.o, now);
       });
       ctx.drawImage(P.fg, 0, 0);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      // tma v jeskyni
+      if (map.dark) {
+        if (!dark || dark.width !== VW || dark.height !== VH) { dark = document.createElement("canvas"); dark.width = VW; dark.height = VH; }
+        const d = dark.getContext("2d"); d.globalCompositeOperation = "source-over"; d.clearRect(0, 0, VW, VH);
+        d.fillStyle = "rgba(4,2,10,0.74)"; d.fillRect(0, 0, VW, VH);
+        d.globalCompositeOperation = "destination-out";
+        const lx = p.fx * T + 8 - ox, ly = p.fy * T + 2 - oy, rad = 62 + Math.sin(now / 300) * 2;
+        const gr = d.createRadialGradient(lx, ly, 8, lx, ly, rad); gr.addColorStop(0, "rgba(0,0,0,1)"); gr.addColorStop(1, "rgba(0,0,0,0)");
+        d.fillStyle = gr; d.fillRect(0, 0, VW, VH);
+        objs.forEach(o => { if (o.light && !o.hidden) { const x = o.x * T + 8 - ox, y = o.y * T + 4 - oy, g2 = d.createRadialGradient(x, y, 2, x, y, 40); g2.addColorStop(0, "rgba(0,0,0,0.9)"); g2.addColorStop(1, "rgba(0,0,0,0)"); d.fillStyle = g2; d.fillRect(x - 40, y - 40, 80, 80); } });
+        ctx.drawImage(dark, 0, 0);
+      }
+      if (map.tint) { ctx.fillStyle = map.tint; ctx.fillRect(0, 0, VW, VH); }
+      if (flakes) {
+        ctx.fillStyle = "#ffffff";
+        flakes.forEach(f => { f[1] += f[2] * 0.4; f[0] += Math.sin(now / 900 + f[1] / 25) * 0.2; if (f[1] > VH) { f[1] = -2; f[0] = Math.random() * VW; } ctx.fillRect(Math.round(f[0] % VW), Math.round(f[1]), 1, 1); });
+      }
+      // jiskry a šipka až nad tmou, aby byly vidět i ve sklepě
+      ctx.setTransform(1, 0, 0, 1, -ox, -oy);
       // jiskry u předmětů s novými slovy
       const blink = Math.floor(now / 400) % 2;
       objs.forEach(o => {
@@ -218,23 +238,6 @@
         ctx.fillStyle = "#ffd75e"; ctx.fillRect(ax + 5, ay, 6, 3); ctx.fillRect(ax + 7, ay + 3, 2, 2);
       }
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      // tma v jeskyni
-      if (map.dark) {
-        if (!dark || dark.width !== VW || dark.height !== VH) { dark = document.createElement("canvas"); dark.width = VW; dark.height = VH; }
-        const d = dark.getContext("2d"); d.globalCompositeOperation = "source-over"; d.clearRect(0, 0, VW, VH);
-        d.fillStyle = "rgba(4,2,10,0.82)"; d.fillRect(0, 0, VW, VH);
-        d.globalCompositeOperation = "destination-out";
-        const lx = p.fx * T + 8 - ox, ly = p.fy * T + 2 - oy, rad = 62 + Math.sin(now / 300) * 2;
-        const gr = d.createRadialGradient(lx, ly, 8, lx, ly, rad); gr.addColorStop(0, "rgba(0,0,0,1)"); gr.addColorStop(1, "rgba(0,0,0,0)");
-        d.fillStyle = gr; d.fillRect(0, 0, VW, VH);
-        objs.forEach(o => { if (o.light && !o.hidden) { const x = o.x * T + 8 - ox, y = o.y * T + 4 - oy, g2 = d.createRadialGradient(x, y, 2, x, y, 40); g2.addColorStop(0, "rgba(0,0,0,0.9)"); g2.addColorStop(1, "rgba(0,0,0,0)"); d.fillStyle = g2; d.fillRect(x - 40, y - 40, 80, 80); } });
-        ctx.drawImage(dark, 0, 0);
-      }
-      if (map.tint) { ctx.fillStyle = map.tint; ctx.fillRect(0, 0, VW, VH); }
-      if (flakes) {
-        ctx.fillStyle = "#ffffff";
-        flakes.forEach(f => { f[1] += f[2] * 0.4; f[0] += Math.sin(now / 900 + f[1] / 25) * 0.2; if (f[1] > VH) { f[1] = -2; f[0] = Math.random() * VW; } ctx.fillRect(Math.round(f[0] % VW), Math.round(f[1]), 1, 1); });
-      }
     }
     function drawExit(e, now) {
       const X = e.x * T, Y = e.y * T, t = map.tiles[e.y][e.x];
