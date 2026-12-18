@@ -12,7 +12,7 @@
 
   window.ROOMS = {
     1: {
-      title: "Pokoj masek", start: [4, 9], stages: [0, 1, 2],
+      title: "Pokoj masek", start: [4, 9], stages: [0, 1, 2], lessons: "1–2, 59–60, 65–66",
       wall: ["#3a2a4a", "#46335a"], floor: ["#5a4560", "#523e58"],
       riddleGiver: "mirror",
       objects: [
@@ -57,7 +57,7 @@
       next: 2
     },
     2: {
-      title: "Vstupní hala", start: [4, 9], stages: [3, 4],
+      title: "Vstupní hala", start: [4, 9], stages: [3, 4], lessons: "3–8, 37, 44–45",
       wall: ["#2b2350", "#352c63"], floor: ["#4a3a6a", "#433562"],
       riddleGiver: "mentor",
       objects: [
