@@ -27,6 +27,7 @@
     const objAt = (x, y) => objs.find(o => !o.hidden && foot(o).some(([a, b]) => a === x && b === y));
     const blockedObj = (x, y) => objs.some(o => !o.hidden && o.block !== false && foot(o).some(([a, b]) => a === x && b === y));
     const mons = {}; // id -> {x,y,fx,fy,born,next}
+    let attacked = false;
     const fading = [];
     const monAt = (x, y) => Object.keys(mons).find(id => mons[id].x === x && mons[id].y === y);
     const inside = (x, y) => x >= 0 && y >= 0 && x < MW && y < MH;
@@ -58,6 +59,17 @@
       Object.keys(mons).forEach(id => {
         const m = mons[id];
         if (Math.abs(m.fx - m.x) > 0.01 || Math.abs(m.fy - m.y) > 0.01) { m.fx += Math.sign(m.x - m.fx) * Math.min(0.06, Math.abs(m.x - m.fx)); m.fy += Math.sign(m.y - m.fy) * Math.min(0.06, Math.abs(m.y - m.fy)); return; }
+        if (opts.hunt && opts.paused && opts.paused()) { m.next = now + 2000; return; }
+        if (opts.hunt && now - m.born > 3500) {
+          if (now < m.next || attacked) return;
+          m.next = now + 750;
+          const dist = Math.abs(m.x - p.x) + Math.abs(m.y - p.y);
+          if (dist <= 1) { attacked = true; p.path = []; p.target = null; face(m.x, m.y); opts.onMonster(id, true); return; }
+          const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => [m.x + dx, m.y + dy]).filter(([nx, ny]) => walkable(nx, ny) && !(nx === p.x && ny === p.y) && !objAt(nx, ny))
+            .sort((a, b) => (Math.abs(a[0] - p.x) + Math.abs(a[1] - p.y)) - (Math.abs(b[0] - p.x) + Math.abs(b[1] - p.y)) + (Math.random() - 0.5) * 0.5);
+          if (dirs.length && Math.abs(dirs[0][0] - p.x) + Math.abs(dirs[0][1] - p.y) <= dist) { m.x = dirs[0][0]; m.y = dirs[0][1]; }
+          return;
+        }
         if (now < m.next || (p.target && p.target.mon === id)) return;
         m.next = now + 1800 + Math.random() * 2500;
         const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]].sort(() => Math.random() - 0.5);

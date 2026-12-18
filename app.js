@@ -89,8 +89,23 @@
   }
   if ("speechSynthesis" in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
   const quiet = () => (S.settings.quietUntil || 0) > Date.now();
+  // Předgenerované britské nahrávky (Kokoro, hlasy bf_emma a bm_george); co v nich není, přečte hlas prohlížeče.
+  let AUDIO = null, curAudio = null;
+  fetch("audio/index.json").then(r => r.ok ? r.json() : null).then(j => { AUDIO = j; }).catch(() => {});
+  const audioKey = (t) => String(t).replace(/\(.*?\)/g, "").toLowerCase().replace(/[’`´]/g, "'").replace(/[^a-z0-9' ]+/g, " ").replace(/\s+/g, " ").trim();
   function speak(text, slow) {
     if (quiet()) return;
+    if (curAudio) { curAudio.pause(); curAudio = null; }
+    const h = AUDIO && S.settings.voice !== "tts" ? AUDIO[audioKey(text)] : null;
+    if (h) {
+      if ("speechSynthesis" in window) speechSynthesis.cancel();
+      const a = new Audio("audio/" + h + ".mp3"); a.preservesPitch = true; a.playbackRate = slow ? 0.7 : 1; curAudio = a;
+      a.play().catch(() => { if (curAudio === a) { curAudio = null; ttsSpeak(text, slow); } });
+      return;
+    }
+    ttsSpeak(text, slow);
+  }
+  function ttsSpeak(text, slow) {
     if (!("speechSynthesis" in window)) return;
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
@@ -240,9 +255,9 @@
   }
   function nextStep() {
     const v = V(), m = curMap(), ep = epNow(), mons = shadowIds();
-    if (m.mission && mons.length) return { icon: "⚔️", text: `Příšery ze slov k opakování: ${mons.length}. Klepni na ně.`, hl: { mon: mons[0] } };
     const rs = riddleState(m.id);
     if (m.mission && rs.active) return { icon: "🗝️", text: "Hádanka: " + rs.active.en, riddle: rs.active, hl: null };
+    if (m.mission && mons.length) return { icon: "⚔️", text: `Příšery ze slov k opakování: ${mons.length}. Půjdou po tobě, nebo na ně klepni sám.`, hl: { mon: mons[0] } };
     if (mapNew(m)) {
       const o = m.objects.find(x => (x.words || []).some(w => wordById(w) && !S.cards[w]));
       const extra = newToday() >= S.settings.newPerDay ? " (dnešní dávku máš, dál jen když chceš)" : "";
@@ -334,7 +349,9 @@
       highlight: () => nextStep().hl,
       cover: () => coverK,
       onObject: (o) => onObject(o),
-      onMonster: (wid) => startBattle(wid),
+      onMonster: (wid, attack) => { if (attack) { toast("⚔️ Příšera útočí!"); const st = $app.querySelector(".stage"); if (st) st.classList.add("ambush"); return setTimeout(() => startBattle(wid), 500); } startBattle(wid); },
+      hunt: !!m.mission,
+      paused: () => !!battle || !document.getElementById("dialog") || !document.getElementById("dialog").hidden || sheetMode !== "idle",
       onStep: (x, y) => onStep(x, y)
     });
     idleSheet();
@@ -743,14 +760,12 @@
     on("[data-pz]", "click", e => go("puzzle", { kind: e.currentTarget.dataset.pz, map: "practice", id: "practice" }));
   };
   function missionBrief(m) {
-    const P = window.PUZZLES || {}, pz = (m.objects || []).filter(o => o.puzzle && P[o.puzzle]);
-    const rs = riddleState(m.id), riddles = (m.riddles || []).length;
-    const open = pz.filter(o => !puzzleDone(m.id, o.id));
-    if (!open.length && (!riddles || rs.solved >= RIDDLES_NEEDED)) return null;
-    const lines = pz.map(o => `${puzzleDone(m.id, o.id) ? "✓" : P[o.puzzle].icon} ${P[o.puzzle].name} (${o.cs}): ${P[o.puzzle].how}`);
-    if (riddles) lines.push(`🗝️ Hádanky: ${(STORY.names || {})[m.riddleGiver] || "Někdo"} dá ${RIDDLES_NEEDED} ${RIDDLES_NEEDED < 5 ? "hádanky" : "hádanek"}, jak budeš objevovat slova (vyřešeno ${Math.min(rs.solved, RIDDLES_NEEDED)}).`);
-    return [{ who: "narrator", brief: true, cs: `📜 Zadání mise: ${m.name}\n` + lines.join("\n") }];
+    const rs = riddleState(m.id), who = (STORY.names || {})[m.riddleGiver] || "Někdo";
+    if (!(m.riddles || []).length || rs.solved >= RIDDLES_NEEDED) return null;
+    if (rs.active) return [{ who: "narrator", cs: `🗝️ Hádanka ${rs.solved + 1}/${RIDDLES_NEEDED} od: ${who}. Najdi věc, o které mluví. Hádanku uvidíš i dole v panelu.` }, { who: m.riddleGiver === "rats" ? "rats" : "elin", en: rs.active.en, cs: rs.active.cs }];
+    return [{ who: "narrator", cs: `🗝️ ${who} ti dá hádanku, až tady objevíš ${rs.nextAt} slov (máš ${rs.found}). Objeví se dole v panelu.` }];
   }
+
 
   // ---------- Jazykové hádanky: osmisměrka a pexeso ----------
   const puzzleKey = (mapId, id) => mapId + ":" + id;
@@ -1770,6 +1785,11 @@
         <p class="soft small">Denní připomínky zapneme v další verzi.</p>
       </div>
       <div class="panel">
+        <label>🗣️ Hlas</label>
+        <div class="seg">${[["rec", "Nahraný britský (lepší)"], ["tts", "Hlas telefonu"]].map(([k, l]) => `<button data-voice="${k}" class="${(S.settings.voice || "rec") === k ? "on" : ""}">${l}</button>`).join("")}</div>
+        <p class="soft small">Nahraný hlas zní přirozeně u slov, vět, dialogů a svitků. Ostatní věty čte hlas telefonu.</p>
+      </div>
+      <div class="panel">
         <label>🔇 Tichý režim (teď nemůžu poslouchat)</label>
         <div class="seg">${[["0", "Vypnuto"], ["2", "2 hodiny"], ["24", "Do zítra"]].map(([k, l]) => `<button data-quiet="${k}" class="${(k === "0") === !quiet() && (k === "0" || ((S.settings.quietUntil - Date.now()) > 3 * 3600000) === (k === "24")) ? "on" : ""}">${l}</button>`).join("")}</div>
         <p class="soft small">V tichém režimu nehraje zvuk, příšery nedávají diktát a zkouška počká. Uzel Poslech potrénuješ, až budeš moct poslouchat.</p>
@@ -1786,12 +1806,13 @@
         <input type="file" id="impFile" accept="application/json" hidden>
       </div>
       <button class="link-danger" id="reset">Smazat všechen progres</button>
-      <p class="soft small center">Do hloubi duše · verze 3.2 (sbírka hádanek)</p>
+      <p class="soft small center">Do hloubi duše · verze 3.3 (nahraný hlas)</p>
     </section>`);
     bindBack();
     on("#vib", "input", e => { st.vib = +e.target.value; $app.querySelector("#vibName").textContent = VIB_NAMES[st.vib]; save(); buzz("ok"); });
     on("#snd", "change", e => { st.sound = e.target.checked; save(); });
     on("[data-quiet]", "click", e => { const hh = +e.currentTarget.dataset.quiet; S.settings.quietUntil = hh ? Date.now() + hh * 3600000 : 0; save(); screens.settings(); });
+    on("[data-voice]", "click", e => { S.settings.voice = e.currentTarget.dataset.voice; save(); speak("Breathe slowly and stay calm."); screens.settings(); });
     on("[data-timer]", "click", e => { st.timer = +e.currentTarget.dataset.timer; save(); screens.settings(); });
     on("[data-new]", "click", e => { st.newPerDay = +e.currentTarget.dataset.new; save(); screens.settings(); });
     on("#rem", "change", e => { st.reminder = e.target.value; save(); });

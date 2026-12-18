@@ -551,5 +551,6 @@
   P.pairs = { icon: "🃏", name: "Pexeso", trains: "rozpoznání", how: "Najdi dvojice: anglické slovo a jeho český význam." };
 
   window.PUZZLES = P;
+  window.PUZZLE_BANKS = { CATS, PAIRS, DIALOGS, CLIENTS, CASES };
   window.PUZZLE_ORDER = ["tetris", "crossword", "words", "pairs", "lock", "chain", "categories", "broken", "train", "dialog", "backtr", "client", "diary", "hunter", "truefalse", "opposites", "detective"];
 })();
