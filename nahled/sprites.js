@@ -6,10 +6,64 @@ window.PALETTE = {
   y: "#f2c46d", Y: "#c99a3d", g: "#5cbf72", G: "#2f7a48",
   o: "#c26a3a", O: "#8e4a26", l: "#dcefff", L: "#8fb4e0",
   r: "#b84a4a", R: "#7a2e2e", x: "#ece8f5", X: "#b9b3d1",
-  f: "#ff8a3d", F: "#ffd36b"
+  f: "#ff8a3d", F: "#ffd36b", v: "#2a1f4a", V: "#4b3a7a"
 };
 
 window.SPRITES = {
+  shadow: [
+    "................",
+    "......kkkk......",
+    "....kkVVVVkk....",
+    "...kVVVVVVVVk...",
+    "..kVVVVVVVVVVk..",
+    "..kVVyyVVyyVVk..",
+    "..kVVyyVVyyVVk..",
+    "..kVVVVVVVVVVk..",
+    "..kVVVVkkVVVVk..",
+    "..kvVVVVVVVVvk..",
+    "..kvvVVVVVVvvk..",
+    "..kvvvVVVVvvvk..",
+    "..kvvvvvvvvvvk..",
+    "..kvkvvkkvvkvk..",
+    "..kk.kk..kk.kk..",
+    "................"
+  ],
+  mentor: [
+    "................",
+    "......kkkk......",
+    ".....kXXXXk.....",
+    "....kXXXXXXk....",
+    "....kXssssXk....",
+    "....ksessesk....",
+    "....kssssssk....",
+    ".....ksmmsk.....",
+    "......kssk......",
+    ".....kccccck....",
+    "....kccccccck...",
+    "...ksccycccsk...",
+    "...ksccyccccsk..",
+    "....kcccccccck..",
+    "....kccccccccck.",
+    "....kkkkkkkkkkk."
+  ],
+  scroll: [
+    "................",
+    "................",
+    "................",
+    "................",
+    "................",
+    "...kkkkkkkkkk...",
+    "..kxxxxxxxxxxk..",
+    "..kkxXXxXXxxkk..",
+    "...kxxxxxxxxk...",
+    "...kxXXxXXXxk...",
+    "...kxxxxxxxxk...",
+    "..kkxXXXxXXxkk..",
+    "..kxxxxxxxxxxk..",
+    "...kkkkkkkkkk...",
+    "......rr........",
+    "................"
+  ],
   player: [
     "................",
     "......kkkkkk....",

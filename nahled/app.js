@@ -1,22 +1,17 @@
-/* Do hloubi duše: hlavní logika aplikace */
+/* Do hloubi duše: celá hra se odehrává v místnostech duše (Cesta hrdiny). */
 (function () {
   "use strict";
-  const D = window.DATA;
+  const D = window.DATA, R = window.ROOMS;
   const KEY = "duse-v1";
   const DAY = 86400000;
   const $app = document.getElementById("app");
 
   // ---------- Stav ----------
   const defaults = () => ({
-    cards: {},          // id -> FSRS stav
-    custom: [],         // vlastní slova z čtení
-    xp: 0,
-    days: {},           // "YYYY-MM-DD" -> {xp, n}
-    textsRead: [],
+    cards: {}, custom: [], xp: 0, days: {}, textsRead: [],
     settings: { vib: 3, sound: true, newPerDay: 4, reminder: "07:00", reading: "under" },
-    pausedUntil: 0,
-    introSeen: false,
-    lastActive: null
+    pausedUntil: 0, lastActive: null,
+    story: { layer: 1, view: 1, stage: 0, seen: {}, solved: {}, order: {}, passed: {} }
   });
   let S = load();
   function load() {
@@ -24,7 +19,9 @@
       const raw = JSON.parse(localStorage.getItem(KEY));
       if (raw) {
         const d = defaults();
-        return Object.assign(d, raw, { settings: Object.assign(d.settings, raw.settings || {}) });
+        const s = Object.assign(d, raw, { settings: Object.assign(d.settings, raw.settings || {}) });
+        s.story = Object.assign(defaults().story, raw.story || {});
+        return s;
       }
     } catch (e) { /* poškozená data: začni znovu */ }
     return defaults();
@@ -37,7 +34,7 @@
   const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-  // ---------- Úrovně a vrstvy ----------
+  // ---------- Úrovně ----------
   const TITLES = [[0, "Student"], [300, "Praktikant"], [1000, "Terapeut"], [2500, "Supervizor"]];
   function level() {
     const lvl = Math.floor(S.xp / 100) + 1;
@@ -45,43 +42,25 @@
     TITLES.forEach(([x, t]) => { if (S.xp >= x) title = t; });
     return { lvl, title, inLvl: S.xp % 100 };
   }
-  function layerWords(id) { return D.words.filter(w => w.layer === id); }
-  function currentLayer() {
-    // vrstva se otevře, když jsou všechna slova předchozí vrstvy aspoň jednou viděná
-    let cur = 1;
-    for (const L of D.layers) {
-      if (!L.ready) break;
-      cur = L.id;
-      const ws = layerWords(L.id);
-      if (!ws.every(w => S.cards[w.id])) break;
-    }
-    return cur;
-  }
   const layerById = (id) => D.layers.find(l => l.id === id);
 
   // ---------- Týden (pružná série) ----------
+  const WEEK_GOAL = 4;
   function weekDays() {
-    const now = new Date();
-    const dow = (now.getDay() + 6) % 7; // pondělí = 0
-    const out = [];
+    const now = new Date(), dow = (now.getDay() + 6) % 7, out = [];
     for (let i = 0; i < 7; i++) {
-      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - dow + i);
-      const k = todayKey(d.getTime());
-      out.push({ k, label: "PÚSČPSN"[i], done: !!S.days[k], today: i === dow });
+      const k = todayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - dow + i).getTime());
+      out.push({ k, label: "PÚSČPSN"[i], done: !!(S.days[k] && S.days[k].n), today: i === dow });
     }
     return out;
   }
-  const WEEK_GOAL = 4;
 
-  // ---------- Zpětná vazba: vibrace a zvuk ----------
+  // ---------- Vibrace a zvuk ----------
   const VIB = [null, [8], [18], [35], [60], [100]];
   const VIB_NAMES = ["Vypnuto", "Velmi jemné", "Jemné", "Střední", "Silné", "Velmi silné"];
   function buzz(kind) {
     const base = VIB[S.settings.vib];
-    if (base && navigator.vibrate) {
-      const p = kind === "bad" ? [base[0], 70, base[0]] : kind === "win" ? [base[0], 60, base[0], 60, base[0] * 2] : base;
-      navigator.vibrate(p);
-    }
+    if (base && navigator.vibrate) navigator.vibrate(kind === "bad" ? [base[0], 70, base[0]] : kind === "win" ? [base[0], 60, base[0], 60, base[0] * 2] : base);
     if (S.settings.sound) tone(kind);
   }
   let actx;
@@ -91,20 +70,19 @@
       const notes = kind === "bad" ? [220] : kind === "win" ? [523, 659, 784] : [660];
       notes.forEach((f, i) => {
         const o = actx.createOscillator(), g = actx.createGain();
-        o.type = "sine"; o.frequency.value = f;
+        o.type = "square"; o.frequency.value = f;
         const t = actx.currentTime + i * 0.09;
         g.gain.setValueAtTime(0.0001, t);
-        g.gain.exponentialRampToValueAtTime(0.12, t + 0.02);
-        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+        g.gain.exponentialRampToValueAtTime(0.05, t + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
         o.connect(g).connect(actx.destination); o.start(t); o.stop(t + 0.2);
       });
     } catch (e) { /* bez zvuku */ }
   }
 
-  // ---------- Výslovnost (britská) ----------
+  // ---------- Britská výslovnost ----------
   let voice = null;
   function pickVoice() {
-    if (!("speechSynthesis" in window)) return;
     const vs = speechSynthesis.getVoices();
     voice = vs.find(v => v.lang === "en-GB" && /female|google/i.test(v.name)) || vs.find(v => v.lang === "en-GB") || vs.find(v => /^en/.test(v.lang)) || null;
   }
@@ -118,389 +96,371 @@
     speechSynthesis.speak(u);
   }
 
-  // ---------- XP a dny ----------
-  function addXp(n) {
-    const k = todayKey();
+  // ---------- XP a aktivita ----------
+  function dayRec() { const k = todayKey(); return (S.days[k] = S.days[k] || { xp: 0, n: 0 }); }
+  function addXp(n, label) {
     const before = level().lvl;
-    S.xp += n;
-    S.days[k] = S.days[k] || { xp: 0, n: 0 };
-    S.days[k].xp += n;
-    save();
-    if (level().lvl > before) { toast("Nová úroveň " + level().lvl + "! " + level().title); buzz("win"); }
+    S.xp += n; dayRec().xp += n; save();
+    if (label) toast(label + " +" + n + " XP");
+    if (level().lvl > before) { setTimeout(() => toast("Nová úroveň " + level().lvl + "! " + level().title), 900); buzz("win"); }
+    refreshHud();
   }
-  function markActive() {
+  function act() {
     const k = todayKey();
-    let bonus = 0;
-    if (S.lastActive && S.lastActive !== k) {
-      const gap = (new Date(k) - new Date(S.lastActive)) / DAY;
-      if (gap >= 3) bonus = 20;
-    }
-    S.lastActive = k;
-    S.days[k] = S.days[k] || { xp: 0, n: 0 };
-    save();
-    return bonus;
+    const comeback = S.lastActive && S.lastActive !== k && (new Date(k) - new Date(S.lastActive)) / DAY >= 3;
+    S.lastActive = k; dayRec().n += 1; save();
+    if (comeback) addXp(20, "Vítej zpátky!");
   }
-
   function toast(msg) {
     const t = document.getElementById("toast");
     t.textContent = msg; t.hidden = false;
-    clearTimeout(toast._t); toast._t = setTimeout(() => { t.hidden = true; }, 2600);
+    clearTimeout(toast._t); toast._t = setTimeout(() => { t.hidden = true; }, 2400);
   }
 
-  // ---------- Fronta karet ----------
-  function dueCards() {
+  // ---------- Opakování: stíny ----------
+  const MAX_SHADOWS = 6;
+  function dueIds() {
     const now = Date.now();
-    return Object.keys(S.cards).filter(id => S.cards[id].due <= now && wordById(id))
-      .sort((a, b) => S.cards[a].due - S.cards[b].due);
+    return Object.keys(S.cards).filter(id => S.cards[id].due <= now && wordById(id)).sort((a, b) => S.cards[a].due - S.cards[b].due);
   }
-  function newToday() {
-    const k = todayKey();
-    return Object.values(S.cards).filter(c => c.first && todayKey(c.first) === k).length;
-  }
-  function freshWords(n) {
-    const cur = currentLayer();
-    const pool = allWords().filter(w => !S.cards[w.id] && (w.layer || 99) <= cur);
-    pool.sort((a, b) => (a.layer || 99) - (b.layer || 99));
-    return pool.slice(0, n);
-  }
-
-  /* Sestaví dnešní výpravu: nová slova (představení + souboj), opakování, mikroúkol */
-  function buildSession(mini) {
-    const items = [];
-    const due = dueCards();
-    const nNew = mini ? (due.length ? 0 : 1) : Math.max(0, S.settings.newPerDay - newToday());
-    const fresh = freshWords(nNew);
-    fresh.forEach(w => items.push({ t: "learn", id: w.id }));
-    const reviews = due.slice(0, mini ? 1 : 10);
-    reviews.forEach(id => items.push({ t: Math.random() < 0.5 ? "flash" : "quiz", id }));
-    if (!mini) {
-      fresh.forEach(w => items.push({ t: "quiz", id: w.id, first: true }));
-      const known = Object.keys(S.cards).filter(id => wordById(id) && !reviews.includes(id) && !fresh.some(f => f.id === id));
-      if (known.length) items.push({ t: "fill", id: shuffle(known)[0] });
-    } else if (fresh.length) {
-      items.push({ t: "quiz", id: fresh[0].id, first: true });
-    }
-    // když není co dělat, nabídni volný trénink
-    if (!items.length) {
-      const known = shuffle(Object.keys(S.cards).filter(id => wordById(id))).slice(0, mini ? 1 : 5);
-      known.forEach(id => items.push({ t: "quiz", id, practice: true }));
-    }
-    return items;
-  }
-
-  function grade(id, g, practice) {
-    if (practice) return;
+  const shadowIds = () => dueIds().slice(0, MAX_SHADOWS);
+  function grade(id, g) {
     const prev = S.cards[id] || { first: Date.now() };
     S.cards[id] = Object.assign(window.FSRS.review(prev, g), { first: prev.first || Date.now() });
-    const k = todayKey();
-    S.days[k] = S.days[k] || { xp: 0, n: 0 };
-    S.days[k].n += 1;
     save();
+  }
+  function learnWord(id) {
+    if (S.cards[id]) return false;
+    S.cards[id] = { first: Date.now(), due: Date.now() + 2 * 60000 }; // stín se objeví za 2 minuty
+    act(); save(); addXp(5, "Objeveno!"); buzz("ok");
+    return true;
+  }
+  const newToday = () => Object.values(S.cards).filter(c => c.first && todayKey(c.first) === todayKey()).length;
+
+  // ---------- Příběh ----------
+  const roomWords = (r) => r.objects.reduce((a, o) => a.concat(o.words), []).filter(wordById);
+  const roomNew = (r) => roomWords(r).filter(w => !S.cards[w]).length;
+  const RIDDLES_NEEDED = 3;
+  function riddleState(id) {
+    const r = R[id];
+    if (!S.story.order[id]) { S.story.order[id] = shuffle(r.riddles.map((_, i) => i)); save(); }
+    const solved = S.story.solved[id] || 0;
+    const found = roomWords(r).length - roomNew(r);
+    const unlockedCount = Math.min(RIDDLES_NEEDED, Math.floor(found / 6));
+    const active = solved < unlockedCount ? r.riddles[S.story.order[id][solved]] : null;
+    return { solved, active, nextAt: (solved + 1) * 6, found };
+  }
+  const doorReady = (id) => roomNew(R[id]) === 0 && (S.story.solved[id] || 0) >= RIDDLES_NEEDED;
+  const setStage = (n) => { if (n > S.story.stage) { S.story.stage = n; save(); const s = document.querySelector(".stage"); if (s) s.textContent = window.JOURNEY[n]; } };
+
+  /* Jeden jasný další krok */
+  function nextStep() {
+    const id = S.story.view, r = R[id];
+    const sh = shadowIds();
+    const rs = riddleState(id);
+    if (sh.length) return { icon: "👻", text: `Rozpusť stíny: ${sh.length}`, hl: { shadow: sh[0] } };
+    if (rs.active) return { icon: "🗝️", text: "Hádanka: " + rs.active.en, riddle: true, hl: null };
+    if (roomNew(r)) {
+      const o = r.objects.find(x => x.words.some(w => wordById(w) && !S.cards[w]));
+      const extra = newToday() >= S.settings.newPerDay ? " (dnešní dávku už máš, dál jen když chceš)" : "";
+      return { icon: "✦", text: `Objev slova v předmětech: zbývá ${roomNew(r)}${extra}`, hl: { obj: o.id } };
+    }
+    const door = r.objects.find(o => o.door);
+    if (doorReady(id) && !S.story.passed[id]) return { icon: "🚪", text: "Dveře se otevřely. Projdi jimi.", hl: { obj: door.id } };
+    if (S.story.passed[id] && r.next) return { icon: "🚪", text: "Cesta vede dveřmi dál.", hl: { obj: door.id } };
+    return { icon: "✓", text: "Tady je hotovo. Stíny se vrátí, až budou slova potřebovat zopakovat.", hl: null };
   }
 
   // ---------- Pomocné UI ----------
   function h(html) { $app.innerHTML = html; window.scrollTo(0, 0); }
-  function on(sel, ev, fn) { $app.querySelectorAll(sel).forEach(el => el.addEventListener(ev, fn)); }
-  const speakBtn = (text) => `<button class="icon-btn speak" data-say="${esc(text)}" aria-label="Přehrát výslovnost">🔊</button><button class="icon-btn speak slow" data-say="${esc(text)}" data-slow="1" aria-label="Přehrát pomalu">🐢</button>`;
-  function bindSpeak() { on("[data-say]", "click", e => { e.stopPropagation(); speak(e.currentTarget.dataset.say, !!e.currentTarget.dataset.slow); }); }
-  function nav(active) {
-    const items = [["home", "🏠", "Domů"], ["map", "🗺️", "Mapa"], ["read", "📜", "Čtení"], ["stats", "📈", "Pokrok"], ["settings", "⚙️", "Nastavení"]];
-    return `<nav class="tabbar">${items.map(([k, i, l]) => `<button data-go="${k}" class="${k === active ? "on" : ""}" aria-label="${l}"><span>${i}</span><small>${l}</small></button>`).join("")}</nav>`;
-  }
-  function bindNav() { on("[data-go]", "click", e => go(e.currentTarget.dataset.go)); }
+  function on(sel, ev, fn, root) { (root || $app).querySelectorAll(sel).forEach(el => el.addEventListener(ev, fn)); }
+  const speakBtn = (text, slow = true) => `<button class="icon-btn speak" data-say="${esc(text)}" aria-label="Přehrát výslovnost">🔊</button>${slow ? `<button class="icon-btn speak slow" data-say="${esc(text)}" data-slow="1" aria-label="Přehrát pomalu">🐢</button>` : ""}`;
+  function bindSpeak(root) { on("[data-say]", "click", e => { e.stopPropagation(); speak(e.currentTarget.dataset.say, !!e.currentTarget.dataset.slow); }, root); }
+  const back = (to, label) => `<button class="back" data-back="${to}">← ${label}</button>`;
+  function bindBack() { on("[data-back]", "click", e => go(e.currentTarget.dataset.back)); }
 
-  // ---------- Obrazovky ----------
   const screens = {};
-  function go(name, arg) { (screens[name] || screens.home)(arg); }
+  function go(name, arg) { if (game) { game.destroy(); game = null; } (screens[name] || screens.game)(arg); }
 
-  screens.intro = () => {
-    h(`<section class="screen intro">
-      <div class="glyph">◎</div>
-      <h1>Do hloubi duše</h1>
-      <p class="lead">Jsi průzkumník, který proniká do lidské duše. Čím hlouběji se dostaneš, tím víc duše mluví anglicky.</p>
-      <p>Každý den jeden krátký sestup: pár slov, pár soubojů se stíny. Pět minut stačí, minuta taky.</p>
-      <p class="soft">Tady se nedá prohrát. Vynechaný den nic nebere. Po pauze tě průvodce přivítá zpátky.</p>
-      <button class="primary big" id="start">Vstoupit</button>
-    </section>`);
-    on("#start", "click", () => { S.introSeen = true; save(); go("home"); });
-  };
+  // ---------- Herní obrazovka ----------
+  let game = null, panelMode = "idle";
+  function refreshHud() {
+    const hud = document.getElementById("hud"); if (!hud) return;
+    const lv = level(), wk = weekDays().filter(d => d.done).length;
+    hud.querySelector(".hud-lvl").textContent = `Úr. ${lv.lvl} · ${lv.title}`;
+    hud.querySelector(".hud-xp").textContent = S.xp + " XP";
+    hud.querySelector(".bar i").style.width = lv.inLvl + "%";
+    hud.querySelector(".hud-week").textContent = `${wk}/${WEEK_GOAL} dní v týdnu`;
+  }
+  function refreshQuest() {
+    const q = document.getElementById("quest"); if (!q) return;
+    const st = nextStep();
+    q.innerHTML = `<span class="q-icon">${st.icon}</span><span class="q-text">${esc(st.text)}</span>`;
+    const easy = document.getElementById("easy");
+    if (easy) easy.hidden = !!dayRec().n;
+    if (panelMode === "idle") idlePanel();
+  }
 
-  screens.home = () => {
-    if (!S.introSeen) return screens.intro();
-    const L = layerById(currentLayer());
-    const lv = level();
-    const wk = weekDays();
-    const doneWk = wk.filter(d => d.done).length;
-    const due = dueCards().length;
-    const nNew = Math.max(0, S.settings.newPerDay - newToday());
-    const paused = S.pausedUntil > Date.now();
-    const doneToday = !!(S.days[todayKey()] && S.days[todayKey()].n);
-    h(`<section class="screen home">
-      <header class="hero">
-        <canvas class="avatar" id="avatar" aria-hidden="true"></canvas>
-        <div class="layer-tag">Vrstva ${L.id} · ${esc(L.sub)}</div>
-        <h1>${esc(L.name)}</h1>
-        <div class="lvl"><span>Úroveň ${lv.lvl} · ${lv.title}</span><span>${S.xp} XP</span></div>
-        <div class="bar"><i style="width:${lv.inLvl}%"></i></div>
+  screens.game = () => {
+    const id = S.story.view = Math.min(S.story.view || 1, S.story.layer);
+    const r = R[id], L = layerById(id);
+    panelMode = "idle";
+    h(`<section class="screen game">
+      <header id="hud" class="hud">
+        <canvas class="hud-avatar" id="avatar" aria-hidden="true"></canvas>
+        <div class="hud-mid">
+          <div class="hud-row"><b>${esc(r.title)}</b><span class="hud-xp"></span></div>
+          <div class="bar"><i></i></div>
+          <div class="hud-row small"><span class="hud-lvl"></span><span class="hud-week"></span></div>
+        </div>
+        <button class="icon-btn menu-btn" id="menuBtn" aria-label="Menu">☰</button>
       </header>
-      ${paused ? `<p class="note">Máš pauzu do ${new Date(S.pausedUntil).toLocaleDateString("cs-CZ")}. Klidně si ale zahraj.</p>` : ""}
-      <button class="primary huge" id="now">${doneToday ? "Ještě jedno kolo" : "Co teď?"}<small>${doneToday ? "Dnes už máš splněno ✓" : (nNew ? nNew + " nových slov, " : "") + due + " k opakování"}</small></button>
-      ${window.ROOMS[L.id] ? `<button class="explore" id="explore"><span>🚪</span><span><b>Prozkoumat: ${esc(window.ROOMS[L.id].title)}</b><small>${roomNewCount(L.id) ? roomNewCount(L.id) + " neobjevených slov" : "vše objeveno ✓"}</small></span></button>` : ""}
-      <button class="ghost" id="mini">Těžký den? Jen 1 minuta</button>
-      <div class="week">
-        <div class="week-head"><span>Tento týden</span><span>${doneWk} / ${WEEK_GOAL} dní${doneWk >= WEEK_GOAL ? " ✓" : ""}</span></div>
-        <div class="dots">${wk.map(d => `<div class="dot ${d.done ? "done" : ""} ${d.today ? "today" : ""}"><b>${d.done ? "●" : "○"}</b><small>${d.label}</small></div>`).join("")}</div>
-      </div>
-      <div id="install" hidden><button class="ghost" id="installBtn">📲 Přidat na plochu</button></div>
-    </section>${nav("home")}`);
-    on("#now", "click", () => startSession(false));
-    on("#mini", "click", () => startSession(true));
-    on("#explore", "click", () => go("room", L.id));
-    const av = $app.querySelector("#avatar"); if (av) window.drawSprite(av, "player", 4);
-    if (deferredPrompt) { $app.querySelector("#install").hidden = false; on("#installBtn", "click", doInstall); }
-    bindNav();
-  };
-
-  // ---------- Výprava (sezení) ----------
-  let run = null;
-  function startSession(mini) {
-    const bonus = markActive();
-    run = { items: buildSession(mini), i: 0, xp: 0, ok: 0, total: 0, mini, startLvl: level().lvl };
-    if (bonus) { addXp(bonus); run.xp += bonus; toast("Vítej zpátky! +" + bonus + " XP"); }
-    step();
-  }
-  function progressBar() {
-    const left = run.items.length - run.i;
-    return `<div class="sess-top"><button class="icon-btn" id="quit" aria-label="Ukončit">✕</button><div class="bar thin"><i style="width:${Math.round(run.i / run.items.length * 100)}%"></i></div><span class="left">${left}</span></div>`;
-  }
-  function bindQuit() { on("#quit", "click", () => finish(true)); }
-  function next(xp) { if (xp) { run.xp += xp; addXp(xp); } run.i += 1; step(); }
-
-  function step() {
-    if (run.i >= run.items.length) return finish(false);
-    const it = run.items[run.i];
-    const w = wordById(it.id);
-    if (!w) return next(0);
-    ({ learn: showLearn, flash: showFlash, quiz: showQuiz, fill: showFill })[it.t](it, w);
-  }
-
-  function showLearn(it, w) {
-    h(`<section class="screen sess">${progressBar()}
-      <div class="kicker">Nové slovo</div>
-      <div class="card">
-        <div class="word">${esc(w.en)} ${speakBtn(w.en)}</div>
-        <div class="meaning">${esc(w.cs)}</div>
-        <div class="ex">${esc(w.ex)} ${speakBtn(w.ex)}</div>
-        <div class="ex-cs">${esc(w.exCs)}</div>
-      </div>
-      <button class="primary big" id="ok">Mám to</button>
-    </section>`);
-    bindQuit(); bindSpeak(); speak(w.en);
-    on("#ok", "click", () => {
-      if (!S.cards[it.id]) { S.cards[it.id] = { first: Date.now(), due: Date.now() + 5 * 60000 }; save(); }
-      next(5);
+      <div class="layer-line">Vrstva ${L.id} · ${esc(L.sub)} · <span class="stage">${esc(window.JOURNEY[S.story.stage])}</span></div>
+      <button id="quest" class="quest"></button>
+      <div class="room-wrap"><canvas id="roomCanvas" aria-label="Místnost. Klepni a postava tam dojde."></canvas></div>
+      <p id="easy" class="easy soft small">Těžký den? Stačí jeden stín nebo jedno slovo.</p>
+      <div id="panel" class="obj-panel"></div>
+    </section>
+    <div id="dialog" class="dialog" hidden></div>`);
+    window.drawSprite($app.querySelector("#avatar"), "player", 3);
+    on("#menuBtn", "click", () => go("menu"));
+    on("#quest", "click", () => { panelMode = "idle"; idlePanel(); });
+    refreshHud();
+    game = window.createRoom($app.querySelector("#roomCanvas"), r, {
+      isNew: (w) => !!wordById(w) && !S.cards[w],
+      shadows: shadowIds,
+      highlight: () => nextStep().hl,
+      doorOpen: () => doorReady(id),
+      onObject: (o) => onObject(id, o),
+      onShadow: (sid) => fightShadow(sid)
     });
+    refreshQuest();
+    if (!S.story.seen["intro" + id]) {
+      S.story.seen["intro" + id] = 1; save();
+      dialog(r.story.intro, () => { setStage(id === 1 ? 1 : r.stages[0]); refreshQuest(); });
+    }
+  };
+  // stíny se objevují i během hraní
+  setInterval(() => { if (game && panelMode !== "fight") { game.sync(); refreshQuest(); } }, 15000);
+
+  function idlePanel() {
+    const p = document.getElementById("panel"); if (!p) return;
+    const rs = riddleState(S.story.view);
+    const r = R[S.story.view];
+    if (rs.active) {
+      const giver = r.objects.find(o => o.id === r.riddleGiver);
+      p.innerHTML = `<div class="kicker">🗝️ Hádanka ${rs.solved + 1} / ${RIDDLES_NEEDED} · ${esc(giver ? giver.cs : "")}</div>
+        <div class="riddle">${esc(rs.active.en)} ${speakBtn(rs.active.en)}</div>
+        <button class="ghost small" id="hint">Nápověda: překlad</button><div id="hintText" class="ex-cs" hidden>${esc(rs.active.cs)}</div>
+        <p class="soft small">Dojdi k předmětu, který je odpovědí.</p>`;
+      bindSpeak(p);
+      on("#hint", "click", () => { p.querySelector("#hintText").hidden = false; p.querySelector("#hint").hidden = true; }, p);
+      if (!S.story.seen["riddles" + S.story.view] && document.getElementById("dialog").hidden) {
+        S.story.seen["riddles" + S.story.view] = 1; save(); dialog(r.story.riddleStart);
+      }
+    } else {
+      const left = rs.solved < RIDDLES_NEEDED ? `Další hádanka se objeví, až objevíš ${rs.nextAt} slov (máš ${rs.found}).` : "Všechny hádanky této místnosti jsou rozluštěné.";
+      p.innerHTML = `<p class="soft">Klepni na předmět, stín nebo kamkoli na podlahu. Jiskra ✦ znamená nové slovo.</p><p class="soft small">${left}</p>`;
+    }
   }
 
-  function showFlash(it, w) {
-    h(`<section class="screen sess">${progressBar()}
-      <div class="kicker">Vzpomeneš si?</div>
-      <div class="card tap" id="card">
-        <div class="word">${esc(w.en)} ${speakBtn(w.en)}</div>
-        <div class="hidden-part" id="hid"><div class="meaning">${esc(w.cs)}</div><div class="ex">${esc(w.ex)}</div><div class="ex-cs">${esc(w.exCs)}</div></div>
-        <div class="hint" id="hint">Klepni pro odpověď</div>
-      </div>
-      <div class="two" id="btns" hidden>
-        <button class="bad" id="no">Ještě ne</button>
-        <button class="good" id="yes">Věděl jsem</button>
-      </div>
-    </section>`);
-    bindQuit(); bindSpeak(); speak(w.en);
-    on("#card", "click", () => { $app.querySelector("#hid").classList.add("show"); $app.querySelector("#hint").hidden = true; $app.querySelector("#btns").hidden = false; });
-    on("#no", "click", () => { grade(it.id, 1); buzz("bad"); run.total++; requeue(it); next(1); });
-    on("#yes", "click", () => { grade(it.id, 3); buzz("ok"); run.total++; run.ok++; next(3); });
+  // ---------- Předměty ----------
+  function onObject(roomId, o) {
+    const r = R[roomId];
+    act();
+    if (o.text) return go("text", o.text);
+    if (o.door) {
+      if (S.story.passed[roomId] && r.next) return enterRoom(r.next);
+      if (doorReady(roomId) && !S.story.passed[roomId]) {
+        return dialog(r.story.doorOpen, () => {
+          S.story.passed[roomId] = 1; save();
+          addXp(25, "Práh překročen!"); buzz("win");
+          setStage(Math.min(4, r.stages[r.stages.length - 1] + 1));
+          if (r.next) { S.story.layer = Math.max(S.story.layer, r.next); save(); enterRoom(r.next); }
+          else refreshQuest();
+        });
+      }
+      if (!S.story.passed[roomId] && !S.story.seen["locked" + roomId]) {
+        S.story.seen["locked" + roomId] = 1; save();
+        setStage(r.stages[r.stages.length - 1]);
+        dialog(r.story.doorLocked);
+      }
+    }
+    if (o.npc && !riddleState(roomId).active) {
+      dialog([{ who: "mentor", en: shuffle(["I am here. I am listening.", "Take your time.", "Tell me more.", "How do you feel today?"])[0], cs: "Průvodkyně tě povzbuzuje." }]);
+    }
+    showObject(roomId, o);
   }
-  function requeue(it) {
-    if (!it.re) run.items.push(Object.assign({}, it, { t: "quiz", re: true }));
+  function enterRoom(id) { S.story.view = id; save(); go("game"); }
+
+  function showObject(roomId, o) {
+    panelMode = "object";
+    const p = document.getElementById("panel");
+    const ws = o.words.map(wordById).filter(Boolean);
+    const rs = riddleState(roomId);
+    p.innerHTML = `${rs.active ? `<button class="primary riddle-btn" id="answer">🗝️ Tohle je odpověď na hádanku</button>` : ""}
+      <div class="obj-title"><b>${esc(o.en)}</b> ${speakBtn(o.en, false)} <span class="soft">${esc(o.cs)}</span></div>
+      <p class="soft small">${esc(o.line)}</p>
+      ${o.door && !doorReady(roomId) && !S.story.passed[roomId] ? `<p class="small lock">🔒 Zbývá objevit ${roomNew(R[roomId])} slov a rozluštit ${Math.max(0, RIDDLES_NEEDED - rs.solved)} hádanky.</p>` : ""}
+      ${ws.length ? `<div class="obj-words">${ws.map(w => `<button class="obj-word ${S.cards[w.id] ? "known" : "new"}" data-wid="${esc(w.id)}">
+        <span class="en">${S.cards[w.id] ? "" : "✦ "}${esc(w.en)}</span><span class="cs">${S.cards[w.id] ? esc(w.cs) : "klepni a objev"}</span></button>`).join("")}</div>` : ""}
+      <div id="wordDetail"></div>
+      <button class="ghost small" id="closeObj">Zavřít</button>`;
+    bindSpeak(p); speak(o.en);
+    on("#closeObj", "click", () => { panelMode = "idle"; idlePanel(); }, p);
+    on("#answer", "click", () => {
+      if (rs.active.answer === o.id) {
+        S.story.solved[roomId] = rs.solved + 1; save();
+        buzz("win"); addXp(10, "Hádanka rozluštěna!");
+        panelMode = "idle"; refreshQuest();
+        if (doorReady(roomId)) setTimeout(() => toast("Dveře se otevřely!"), 1200);
+      } else {
+        buzz("bad");
+        p.querySelector("#answer").outerHTML = `<div class="feedback no">To není ono. Zkus jiný předmět.</div>`;
+      }
+    }, p);
+    on(".obj-word", "click", e => {
+      const btn = e.currentTarget, w = wordById(btn.dataset.wid);
+      const fresh = learnWord(w.id);
+      p.querySelector("#wordDetail").innerHTML = `<div class="card mini-card">
+        <div class="word">${esc(w.en)} ${speakBtn(w.en)}</div><div class="meaning">${esc(w.cs)}</div>
+        <div class="ex">${esc(w.ex)} ${speakBtn(w.ex)}</div><div class="ex-cs">${esc(w.exCs)}</div>
+        ${fresh ? `<div class="kicker">Objeveno · brzy se vrátí jako stín</div>` : ""}</div>`;
+      bindSpeak(p.querySelector("#wordDetail")); speak(w.en);
+      btn.classList.remove("new"); btn.classList.add("known");
+      btn.querySelector(".en").textContent = w.en; btn.querySelector(".cs").textContent = w.cs;
+      refreshQuest();
+    }, p);
+    p.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
 
+  // ---------- Souboj se stínem (opakování) ----------
   function distractors(w, field, n) {
     const pool = allWords().filter(x => x.id !== w.id && x[field] !== w[field]);
-    const same = shuffle(pool.filter(x => x.layer === w.layer));
-    return shuffle(same.concat(shuffle(pool))).filter((x, i, a) => a.findIndex(y => y[field] === x[field]) === i).slice(0, n);
+    return shuffle(shuffle(pool.filter(x => x.layer === w.layer)).concat(shuffle(pool)))
+      .filter((x, i, a) => a.findIndex(y => y[field] === x[field]) === i).slice(0, n);
   }
-
-  function showQuiz(it, w) {
-    // tři podoby: poslech -> význam, anglicky -> česky, česky -> anglicky
-    const mode = it.mode || ["listen", "en2cs", "cs2en"][Math.floor(Math.random() * 3)];
-    const askCs = mode === "cs2en";
-    const field = askCs ? "en" : "cs";
-    const opts = shuffle([w].concat(distractors(w, field, 2)));
-    const prompt = mode === "listen" ? `<div class="word listen">🎧 ${speakBtn(w.en)}</div><div class="hint">Poslechni si a vyber význam</div>`
-      : askCs ? `<div class="word">${esc(w.cs)}</div><div class="hint">Jak se to řekne anglicky?</div>`
-        : `<div class="word">${esc(w.en)} ${speakBtn(w.en)}</div><div class="hint">Co to znamená?</div>`;
-    h(`<section class="screen sess">${progressBar()}
-      <div class="kicker">${it.practice ? "Trénink" : "Souboj se stínem"}</div>
-      <div class="card shadow-card">${prompt}</div>
-      <div class="opts">${opts.map(o => `<button class="opt" data-id="${esc(o.id)}">${esc(o[field])}</button>`).join("")}</div>
-      <div id="after" hidden></div>
-    </section>`);
-    bindQuit(); bindSpeak();
-    if (mode !== "cs2en") speak(w.en);
-    on(".opt", "click", e => {
-      const ok = e.currentTarget.dataset.id === w.id;
-      $app.querySelectorAll(".opt").forEach(b => { b.disabled = true; if (b.dataset.id === w.id) b.classList.add("right"); });
-      if (!ok) e.currentTarget.classList.add("wrong");
-      afterAnswer(it, w, ok);
-    });
-  }
-
-  function showFill(it, w) {
-    // doplň slovo do věty
+  function fightShadow(id) {
+    const w = wordById(id); if (!w) return;
+    panelMode = "fight";
+    const p = document.getElementById("panel");
+    act();
+    let mode = ["listen", "en2cs", "cs2en", "fill"][Math.floor(Math.random() * 4)];
     const core = w.en.replace(/^to /, "").replace(/[.?!]$/, "");
     const re = new RegExp("\\b" + core.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\w*", "i");
-    if (!re.test(w.ex) || core.split(" ").length > 2) return showQuiz(Object.assign({}, it, { mode: "en2cs" }), w);
-    const gap = w.ex.replace(re, "_____");
-    const others = distractors(w, "en", 2).map(x => ({ id: x.id, label: x.en.replace(/^to /, "") }));
-    const opts = shuffle([{ id: w.id, label: w.ex.match(re)[0] }].concat(others));
-    h(`<section class="screen sess">${progressBar()}
-      <div class="kicker">Doplň slovo</div>
-      <div class="card shadow-card"><div class="sentence">${esc(gap)}</div><div class="ex-cs">${esc(w.exCs)}</div></div>
-      <div class="opts">${opts.map(o => `<button class="opt" data-id="${esc(o.id)}">${esc(o.label)}</button>`).join("")}</div>
-      <div id="after" hidden></div>
-    </section>`);
-    bindQuit();
+    if (mode === "fill" && (!re.test(w.ex) || core.split(" ").length > 2)) mode = "en2cs";
+    let prompt, opts;
+    if (mode === "fill") {
+      prompt = `<div class="sentence">${esc(w.ex.replace(re, "_____"))}</div><div class="ex-cs">${esc(w.exCs)}</div>`;
+      opts = shuffle([{ id: w.id, label: w.ex.match(re)[0] }].concat(distractors(w, "en", 2).map(x => ({ id: x.id, label: x.en.replace(/^to /, "") }))));
+    } else {
+      const field = mode === "cs2en" ? "en" : "cs";
+      prompt = mode === "listen" ? `<div class="word listen">🎧 ${speakBtn(w.en)}</div><div class="hint">Stín šeptá slovo. Co znamená?</div>`
+        : mode === "cs2en" ? `<div class="word">${esc(w.cs)}</div><div class="hint">Jak se to řekne anglicky?</div>`
+          : `<div class="word">${esc(w.en)} ${speakBtn(w.en)}</div><div class="hint">Co to znamená?</div>`;
+      opts = shuffle([w].concat(distractors(w, field, 2))).map(x => ({ id: x.id, label: x[field] }));
+    }
+    p.innerHTML = `<div class="kicker">👻 Souboj se stínem</div><div class="card shadow-card">${prompt}</div>
+      <div class="opts">${opts.map(o => `<button class="opt" data-id="${esc(o.id)}">${esc(o.label)}</button>`).join("")}</div><div id="after"></div>`;
+    bindSpeak(p);
+    if (mode === "listen" || mode === "en2cs") speak(w.en);
+    p.scrollIntoView({ behavior: "smooth", block: "nearest" });
     on(".opt", "click", e => {
       const ok = e.currentTarget.dataset.id === w.id;
-      $app.querySelectorAll(".opt").forEach(b => { b.disabled = true; if (b.dataset.id === w.id) b.classList.add("right"); });
+      p.querySelectorAll(".opt").forEach(b => { b.disabled = true; if (b.dataset.id === w.id) b.classList.add("right"); });
       if (!ok) e.currentTarget.classList.add("wrong");
-      speak(w.ex);
-      afterAnswer(it, w, ok);
-    });
+      grade(id, ok ? 3 : 1);
+      buzz(ok ? "ok" : "bad");
+      if (game) game.dissolve(id, ok);
+      addXp(ok ? 4 : 1);
+      if (mode === "fill") speak(w.ex);
+      p.querySelector("#after").innerHTML = `<div class="feedback ${ok ? "ok" : "no"}">${ok ? "Stín se rozplynul ve světle." : "Stín uklouzl. Vrátí se později, nevadí."}
+        <div class="fb-word"><b>${esc(w.en)}</b> = ${esc(w.cs)}</div></div><button class="primary" id="cont">Dál</button>`;
+      on("#cont", "click", () => { panelMode = "idle"; refreshQuest(); }, p);
+    }, p);
   }
 
-  function afterAnswer(it, w, ok) {
-    run.total++; if (ok) run.ok++;
-    buzz(ok ? "ok" : "bad");
-    if (!it.re || ok) grade(it.id, ok ? 3 : 1, it.practice);
-    if (!ok && !it.practice) requeue(it);
-    const box = $app.querySelector("#after");
-    box.hidden = false;
-    box.innerHTML = `<div class="feedback ${ok ? "ok" : "no"}">${ok ? "Stín poražen!" : "Stín se vrátí později. Nevadí."}
-      <div class="fb-word"><b>${esc(w.en)}</b> = ${esc(w.cs)}</div></div>
-      <button class="primary big" id="cont">Dál</button>`;
-    on("#cont", "click", () => next(ok ? 4 : 1));
+  // ---------- Dialogy příběhu ----------
+  function dialog(lines, done) {
+    const box = document.getElementById("dialog"); if (!box) return done && done();
+    let i = 0;
+    const portrait = { mirror: "mirror", mentor: "mentor", narrator: null };
+    const name = { mirror: "Zrcadlo", mentor: "Průvodkyně", narrator: "" };
+    function show() {
+      const l = lines[i];
+      box.hidden = false;
+      box.innerHTML = `<div class="dlg">
+        ${portrait[l.who] ? `<canvas class="dlg-face" id="face"></canvas>` : ""}
+        <div class="dlg-body">
+          ${name[l.who] ? `<div class="kicker">${name[l.who]}</div>` : ""}
+          ${l.en ? `<div class="dlg-en">${esc(l.en)} ${speakBtn(l.en, false)}</div><div class="dlg-cs">${esc(l.cs)}</div>` : `<div class="dlg-narr">${esc(l.cs)}</div>`}
+          <button class="primary" id="dlgNext">${i < lines.length - 1 ? "Dál" : "Pokračovat"}</button>
+        </div></div>`;
+      if (portrait[l.who]) window.drawSprite(box.querySelector("#face"), portrait[l.who], 4);
+      bindSpeak(box);
+      if (l.en) speak(l.en);
+      box.querySelector("#dlgNext").onclick = () => { i++; if (i < lines.length) show(); else { box.hidden = true; done && done(); } };
+    }
+    show();
   }
 
-  function finish(early) {
-    const r = run; run = null;
-    if (!r) return go("home");
-    const fact = Math.random() < 0.35 ? D.facts[Math.floor(Math.random() * D.facts.length)] : null;
-    if (!early || r.total) buzz("win");
-    const L = layerById(currentLayer());
-    h(`<section class="screen done">
-      <div class="glyph">✦</div>
-      <h1>${early ? "Výprava přerušena" : "Sestup dokončen"}</h1>
-      <p class="lead">${early ? "Co jsi stihl, se počítá." : "Dnešní den se počítá."}</p>
-      <div class="stats-row">
-        <div><b>+${r.xp}</b><small>XP</small></div>
-        <div><b>${r.ok}/${r.total}</b><small>stínů</small></div>
-        <div><b>${L.id}</b><small>vrstva</small></div>
+  // ---------- Menu ----------
+  screens.menu = () => {
+    const lv = level();
+    h(`<section class="screen menu">
+      ${back("game", "Zpět do hry")}
+      <h1>Menu</h1>
+      <div class="panel"><b>Úroveň ${lv.lvl} · ${lv.title}</b><span class="soft">${S.xp} XP</span></div>
+      <div class="list">
+        <button class="list-item" data-go="journey"><b>🧭 Cesta hrdiny</b><small>${esc(window.JOURNEY[S.story.stage])}</small></button>
+        <button class="list-item" data-go="map"><b>🗺️ Mapa duše</b><small>Vrstvy a místnosti</small></button>
+        <button class="list-item" data-go="read"><b>📜 Svitky</b><small>Texty s překladem (${S.textsRead.length}/${D.texts.length})</small></button>
+        <button class="list-item" data-go="stats"><b>📈 Pokrok</b><small>Slova, dny, graf</small></button>
+        <button class="list-item" data-go="settings"><b>⚙️ Nastavení</b><small>Vibrace, zvuk, záloha</small></button>
       </div>
-      ${fact ? `<div class="fact"><div class="kicker">Nález z hlubin</div>${esc(fact)}</div>` : ""}
-      <button class="primary big" id="again">Ještě jedno kolo?</button>
-      <button class="ghost" id="home">Domů</button>
     </section>`);
-    on("#again", "click", () => startSession(false));
-    on("#home", "click", () => go("home"));
-  }
+    bindBack();
+    on("[data-go]", "click", e => go(e.currentTarget.dataset.go));
+  };
 
-  // ---------- Mapa duše ----------
+  screens.journey = () => {
+    h(`<section class="screen">
+      ${back("menu", "Menu")}<h1>Cesta hrdiny</h1>
+      <p class="soft">Příběh sleduje cestu hrdiny podle Josepha Campbella. Každá vrstva duše je jedna nebo více etap.</p>
+      <ol class="journey">${window.JOURNEY.map((s, i) => `<li class="${i < S.story.stage ? "past" : i === S.story.stage ? "here" : ""}"><span>${i + 1}</span>${esc(s)}${i === S.story.stage ? " <em>jsi tady</em>" : ""}</li>`).join("")}</ol>
+    </section>`);
+    bindBack();
+  };
+
   screens.map = () => {
-    const cur = currentLayer();
-    h(`<section class="screen map"><h1>Mapa duše</h1>
-      <p class="soft">Každá vrstva je o kus hlouběji. Další se otevře, když poznáš všechna slova té současné.</p>
+    h(`<section class="screen map">${back("menu", "Menu")}<h1>Mapa duše</h1>
+      <p class="soft">Každá vrstva je o kus hlouběji. Další se otevře, když projdeš dveřmi té současné.</p>
       <ol class="layers">${D.layers.map(L => {
-        const ws = layerWords(L.id);
-        const seen = ws.filter(w => S.cards[w.id]).length;
-        const state = !L.ready ? "soon" : L.id < cur ? "past" : L.id === cur ? "here" : "locked";
-        return `<li class="layer ${state}" style="--depth:${L.id}" ${(state === "here" || state === "past") && window.ROOMS[L.id] ? `data-room="${L.id}" role="button" tabindex="0"` : ""}>
-          <div class="l-head"><b>${L.id}. ${esc(L.name)}</b><span>${state === "soon" ? "brzy" : state === "here" ? "jsi tady" : state === "past" ? "prošlo" : "zamčeno"}</span></div>
-          <div class="l-sub">${esc(L.sub)}</div><div class="l-desc">${esc(L.desc)}</div>
-          ${(state === "here" || state === "past") && window.ROOMS[L.id] ? `<div class="l-room">🚪 ${esc(window.ROOMS[L.id].title)} ›</div>` : ""}
-          ${L.ready ? `<div class="bar thin"><i style="width:${ws.length ? Math.round(seen / ws.length * 100) : 0}%"></i></div><small>${seen} / ${ws.length} slov</small>` : ""}
+        const has = !!R[L.id], open = has && L.id <= S.story.layer;
+        const state = !has ? "soon" : L.id === S.story.view ? "here" : open ? "past" : "locked";
+        const total = has ? roomWords(R[L.id]).length : 0, found = has ? total - roomNew(R[L.id]) : 0;
+        return `<li class="layer ${state}" style="--depth:${L.id}" ${open ? `data-room="${L.id}" role="button" tabindex="0"` : ""}>
+          <div class="l-head"><b>${L.id}. ${esc(L.name)}</b><span>${state === "soon" ? "brzy" : state === "here" ? "jsi tady" : open ? "jít sem ›" : "zamčeno"}</span></div>
+          <div class="l-sub">${esc(has ? R[L.id].title + " · " + L.sub : L.sub)}</div>
+          ${has ? `<div class="bar thin"><i style="width:${Math.round(found / total * 100)}%"></i></div><small>${found} / ${total} slov · ${S.story.solved[L.id] || 0}/${RIDDLES_NEEDED} hádanek</small>` : ""}
         </li>`;
       }).join("")}</ol>
-    </section>${nav("map")}`);
-    bindNav();
-    on("[data-room]", "click", e => go("room", +e.currentTarget.dataset.room));
+    </section>`);
+    bindBack();
+    on("[data-room]", "click", e => enterRoom(+e.currentTarget.dataset.room));
   };
 
-  // ---------- Místnost (pixel art) ----------
-  function roomNewCount(id) {
-    const R = window.ROOMS[id]; if (!R) return 0;
-    return R.objects.reduce((n, o) => n + o.words.filter(w => !S.cards[w]).length, 0);
-  }
-  function learnWord(id) {
-    if (S.cards[id]) return false;
-    markActive();
-    S.cards[id] = { first: Date.now(), due: Date.now() + 5 * 60000 };
-    const k = todayKey(); S.days[k] = S.days[k] || { xp: 0, n: 0 }; S.days[k].n += 1;
-    save(); addXp(5); buzz("ok");
-    return true;
-  }
-  screens.room = (id) => {
-    id = id || currentLayer();
-    const R = window.ROOMS[id];
-    if (!R || id > currentLayer()) return go("map");
-    h(`<section class="screen room">
-      <div class="room-head"><button class="back" data-go="map">← Mapa</button><span class="soft small">${roomNewCount(id)} neobjevených slov</span></div>
-      <h1>${esc(R.title)}</h1>
-      <div class="room-wrap"><canvas id="roomCanvas" aria-label="Místnost. Klepni někam a postava tam dojde."></canvas></div>
-      <div id="objPanel" class="obj-panel"><p class="soft">Klepni na předmět. Postava k němu dojde a ukáže ti jeho slova. Jiskra ✦ znamená nové slovo.</p></div>
-    </section>${nav("map")}`);
-    bindNav();
-    const panel = $app.querySelector("#objPanel");
-    const showObj = (o) => {
-      const ws = o.words.map(wordById).filter(Boolean);
-      panel.innerHTML = `<div class="obj-title"><b>${esc(o.en)}</b> ${speakBtn(o.en)} <span class="soft">${esc(o.cs)}</span></div>
-        <p class="soft small">${esc(o.line)}</p>
-        ${ws.length ? `<div class="obj-words">${ws.map(w => `<button class="obj-word ${S.cards[w.id] ? "known" : "new"}" data-wid="${esc(w.id)}">
-          <span class="en">${S.cards[w.id] ? "" : "✦ "}${esc(w.en)}</span><span class="cs">${S.cards[w.id] ? esc(w.cs) : "klepni a objev"}</span></button>`).join("")}</div>` : ""}
-        <div id="wordDetail"></div>`;
-      bindSpeak(); speak(o.en);
-      on(".obj-word", "click", e => {
-        const w = wordById(e.currentTarget.dataset.wid);
-        const fresh = learnWord(w.id);
-        $app.querySelector("#wordDetail").innerHTML = `<div class="card mini-card">
-          <div class="word">${esc(w.en)} ${speakBtn(w.en)}</div><div class="meaning">${esc(w.cs)}</div>
-          <div class="ex">${esc(w.ex)} ${speakBtn(w.ex)}</div><div class="ex-cs">${esc(w.exCs)}</div>
-          ${fresh ? `<div class="kicker">Objeveno! +5 XP · přidáno do opakování</div>` : ""}</div>`;
-        bindSpeak(); speak(w.en);
-        e.currentTarget.classList.remove("new"); e.currentTarget.classList.add("known");
-        e.currentTarget.querySelector(".en").textContent = w.en;
-        e.currentTarget.querySelector(".cs").textContent = w.cs;
-        $app.querySelector(".room-head .small").textContent = roomNewCount(id) + " neobjevených slov";
-      });
-      panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
-    };
-    window.createRoom($app.querySelector("#roomCanvas"), R, { isNew: (wid) => !S.cards[wid] && !!wordById(wid), onObject: showObj });
-  };
-
-  // ---------- Čtení s překladem ----------
+  // ---------- Svitky (čtení s překladem) ----------
   screens.read = () => {
-    const cur = currentLayer();
-    h(`<section class="screen"><h1>Svitky</h1>
-      <p class="soft">Krátké texty s českým překladem. Klepni na slovo a uvidíš význam.</p>
+    h(`<section class="screen">${back("menu", "Menu")}<h1>Svitky</h1>
+      <p class="soft">Svitky najdeš v místnostech. Tady si je můžeš přečíst znovu.</p>
       <div class="list">${D.texts.map(t => {
-        const open = t.layer <= cur;
-        const done = S.textsRead.includes(t.id);
-        return `<button class="list-item" data-text="${t.id}" ${open ? "" : "disabled"}>
-          <b>${esc(t.titleEn)}</b><small>${esc(t.title)} · vrstva ${t.layer}${done ? " · přečteno ✓" : ""}${open ? "" : " · zamčeno"}</small></button>`;
+        const open = t.layer <= S.story.layer, done = S.textsRead.includes(t.id);
+        return `<button class="list-item" data-text="${t.id}" ${open ? "" : "disabled"}><b>${esc(t.titleEn)}</b><small>${esc(t.title)}${done ? " · přečteno ✓" : ""}${open ? "" : " · zatím neobjeveno"}</small></button>`;
       }).join("")}</div>
-    </section>${nav("read")}`);
+    </section>`);
+    bindBack();
     on("[data-text]", "click", e => go("text", e.currentTarget.dataset.text));
-    bindNav();
   };
 
   function wordSpans(sentence) {
@@ -511,24 +471,20 @@
     }).join("");
   }
   function lookup(t, word) {
-    const g = t.glossary || {};
-    if (g[word]) return g[word];
-    const hit = allWords().find(w => {
-      const base = w.en.toLowerCase().replace(/^to /, "").replace(/[.?!]$/, "");
-      return base === word || base + "s" === word || base + "ed" === word || base + "ing" === word;
-    });
+    if ((t.glossary || {})[word]) return t.glossary[word];
+    const hit = allWords().find(w => { const b = w.en.toLowerCase().replace(/^to /, "").replace(/[.?!]$/, ""); return [b, b + "s", b + "ed", b + "ing"].includes(word); });
     return hit ? hit.cs : null;
   }
-
   screens.text = (id) => {
     const t = D.texts.find(x => x.id === id);
-    if (!t) return go("read");
+    if (!t) return go("game");
     const mode = S.settings.reading;
     const body = mode === "side"
       ? `<div class="side">${t.sentences.map(([en, cs]) => `<div class="en">${wordSpans(en)}</div><div class="cs">${esc(cs)}</div>`).join("")}</div>`
       : `<div class="under ${mode === "after" ? "hide-cs" : ""}">${t.sentences.map(([en, cs], i) => `<p class="pair" data-i="${i}"><span class="en">${wordSpans(en)}</span><span class="cs">${esc(cs)}</span></p>`).join("")}</div>`;
     h(`<section class="screen text">
-      <button class="back" data-go="read">← Svitky</button>
+      ${back("game", "Zpět do místnosti")}
+      <div class="kicker">📜 Svitek</div>
       <h1>${esc(t.titleEn)}</h1><div class="soft">${esc(t.title)}</div>
       <div class="seg" role="group" aria-label="Zobrazení překladu">
         ${[["under", "Pod sebou"], ["side", "Vedle sebe"], ["after", "Až potom"]].map(([k, l]) => `<button data-mode="${k}" class="${k === mode ? "on" : ""}">${l}</button>`).join("")}
@@ -539,76 +495,70 @@
       <div id="pop" class="pop" hidden></div>
       <button class="primary big" id="doneRead">${S.textsRead.includes(t.id) ? "Přečteno znovu" : "Přečteno (+15 XP)"}</button>
     </section>`);
-    bindSpeak(); bindNav();
+    bindSpeak(); bindBack();
     on("[data-mode]", "click", e => { S.settings.reading = e.currentTarget.dataset.mode; save(); screens.text(id); });
     on(".hide-cs .pair", "click", e => e.currentTarget.classList.toggle("reveal"));
     on(".w", "click", e => {
       e.stopPropagation();
-      const word = e.currentTarget.dataset.w;
-      const cs = lookup(t, word);
-      const pop = $app.querySelector("#pop");
+      const word = e.currentTarget.dataset.w, cs = lookup(t, word), pop = $app.querySelector("#pop");
       pop.hidden = false;
       pop.innerHTML = `<b>${esc(word)}</b> ${speakBtn(word)}<div>${cs ? esc(cs) : "Tohle slovo zatím ve slovníku nemám."}</div>
         ${cs && !allWords().some(w => w.en.toLowerCase().replace(/^to /, "") === word) ? `<button class="ghost small" id="addw">+ přidat do opakování</button>` : ""}
         <button class="icon-btn close" id="popx" aria-label="Zavřít">✕</button>`;
-      bindSpeak(); speak(word);
+      bindSpeak(pop); speak(word);
       on("#popx", "click", () => { pop.hidden = true; });
       on("#addw", "click", () => {
         const sent = t.sentences.find(s => s[0].toLowerCase().includes(word)) || t.sentences[0];
-        S.custom.push({ id: "c_" + word + "_" + Date.now(), layer: currentLayer(), en: word, cs, ex: sent[0], exCs: sent[1] });
-        save(); toast("Přidáno do opakování"); pop.hidden = true;
+        const nid = "c_" + word + "_" + Date.now();
+        S.custom.push({ id: nid, layer: t.layer, en: word, cs, ex: sent[0], exCs: sent[1] });
+        S.cards[nid] = { first: Date.now(), due: Date.now() + 2 * 60000 };
+        save(); toast("Přidáno. Vrátí se jako stín."); pop.hidden = true;
       });
     });
     on("#doneRead", "click", () => {
-      markActive();
-      if (!S.textsRead.includes(t.id)) { S.textsRead.push(t.id); addXp(15); buzz("win"); toast("Svitek přečten! +15 XP"); }
-      else { addXp(3); }
-      const k = todayKey(); S.days[k].n += 1; save();
-      go("read");
+      act();
+      if (!S.textsRead.includes(t.id)) { S.textsRead.push(t.id); save(); buzz("win"); addXp(15, "Svitek přečten!"); }
+      else addXp(3);
+      go("game");
     });
   };
 
   // ---------- Pokrok ----------
   screens.stats = () => {
-    const ids = allWords().map(w => w.id);
     let fresh = 0, learning = 0, known = 0;
-    ids.forEach(id => { const c = S.cards[id]; if (!c || !c.s) fresh++; else if (c.s >= 7) known++; else learning++; });
+    allWords().forEach(w => { const c = S.cards[w.id]; if (!c || !c.s) fresh++; else if (c.s >= 7) known++; else learning++; });
     const days = [];
     for (let i = 29; i >= 0; i--) { const k = todayKey(Date.now() - i * DAY); days.push({ k, xp: (S.days[k] && S.days[k].xp) || 0 }); }
     const max = Math.max(20, ...days.map(d => d.xp));
     const activeTotal = Object.keys(S.days).filter(k => S.days[k].n > 0).length;
-    const est = known >= 400 ? "A2" : known >= 150 ? "A1+" : "A1";
-    h(`<section class="screen stats"><h1>Pokrok</h1>
-      <div class="stats-row">
-        <div><b>${known}</b><small>umím</small></div>
-        <div><b>${learning}</b><small>učím se</small></div>
-        <div><b>${fresh}</b><small>nová</small></div>
-      </div>
+    const wk = weekDays();
+    h(`<section class="screen stats">${back("menu", "Menu")}<h1>Pokrok</h1>
+      <div class="stats-row"><div><b>${known}</b><small>umím</small></div><div><b>${learning}</b><small>učím se</small></div><div><b>${fresh}</b><small>neobjeveno</small></div></div>
+      <div class="week"><div class="week-head"><span>Tento týden</span><span>${wk.filter(d => d.done).length} / ${WEEK_GOAL} dní</span></div>
+        <div class="dots">${wk.map(d => `<div class="dot ${d.done ? "done" : ""} ${d.today ? "today" : ""}"><b>${d.done ? "●" : "○"}</b><small>${d.label}</small></div>`).join("")}</div></div>
       <div class="panel"><div class="kicker">XP za posledních 30 dní</div>
         <div class="chart">${days.map(d => `<i title="${d.k}: ${d.xp} XP" style="height:${Math.round(d.xp / max * 100)}%"></i>`).join("")}</div>
-        <div class="chart-axis"><span>před 30 dny</span><span>dnes</span></div>
-      </div>
+        <div class="chart-axis"><span>před 30 dny</span><span>dnes</span></div></div>
       <div class="panel">
         <p><b>${activeTotal}</b> dní celkem s angličtinou (nemusí jít po sobě).</p>
         <p>Přečtené svitky: <b>${S.textsRead.length} / ${D.texts.length}</b></p>
-        <p>Odhad úrovně slovní zásoby: <b>${est}</b>. „Umím“ znamená, že si slovo pamatuješ aspoň týden.</p>
+        <p>„Umím“ znamená, že si slovo pamatuješ aspoň týden.</p>
       </div>
-    </section>${nav("stats")}`);
-    bindNav();
+    </section>`);
+    bindBack();
   };
 
   // ---------- Nastavení ----------
   screens.settings = () => {
-    const st = S.settings;
-    const paused = S.pausedUntil > Date.now();
-    h(`<section class="screen settings"><h1>Nastavení</h1>
+    const st = S.settings, paused = S.pausedUntil > Date.now();
+    h(`<section class="screen settings">${back("menu", "Menu")}<h1>Nastavení</h1>
       <div class="panel">
         <label>Vibrace: <b id="vibName">${VIB_NAMES[st.vib]}</b></label>
         <input type="range" min="0" max="5" step="1" value="${st.vib}" id="vib" aria-label="Síla vibrací">
         <label class="row"><span>Zvuky</span><input type="checkbox" id="snd" ${st.sound ? "checked" : ""}></label>
       </div>
       <div class="panel">
-        <label>Nových slov denně</label>
+        <label>Nových slov denně (doporučení)</label>
         <div class="seg">${[3, 4, 5].map(n => `<button data-new="${n}" class="${n === st.newPerDay ? "on" : ""}">${n}</button>`).join("")}</div>
         <label class="row"><span>Připomínka</span><input type="time" id="rem" value="${st.reminder}"></label>
         <p class="soft small">Denní připomínky zapneme v další verzi.</p>
@@ -616,7 +566,7 @@
       <div class="panel">
         <label>Pauza</label>
         <p class="soft small">${paused ? "Pauza běží do " + new Date(S.pausedUntil).toLocaleDateString("cs-CZ") + "." : "Ztlumí připomínky. Progres zůstane."}</p>
-        ${paused ? `<button class="ghost" id="unpause">Zrušit pauzu</button>` : `<div class="seg">${[3, 7].map(n => `<button data-pause="${n}">${n} dny</button>`).join("").replace("7 dny", "7 dní")}</div>`}
+        ${paused ? `<button class="ghost" id="unpause">Zrušit pauzu</button>` : `<div class="seg"><button data-pause="3">3 dny</button><button data-pause="7">7 dní</button></div>`}
       </div>
       <div class="panel">
         <label>Záloha</label>
@@ -625,9 +575,9 @@
         <input type="file" id="impFile" accept="application/json" hidden>
       </div>
       <button class="link-danger" id="reset">Smazat všechen progres</button>
-      <p class="soft small center">Do hloubi duše · verze 1</p>
-    </section>${nav("settings")}`);
-    bindNav();
+      <p class="soft small center">Do hloubi duše · verze 2 (místnosti)</p>
+    </section>`);
+    bindBack();
     on("#vib", "input", e => { st.vib = +e.target.value; $app.querySelector("#vibName").textContent = VIB_NAMES[st.vib]; save(); buzz("ok"); });
     on("#snd", "change", e => { st.sound = e.target.checked; save(); });
     on("[data-new]", "click", e => { st.newPerDay = +e.currentTarget.dataset.new; save(); screens.settings(); });
@@ -635,40 +585,22 @@
     on("[data-pause]", "click", e => { S.pausedUntil = Date.now() + (+e.currentTarget.dataset.pause) * DAY; save(); screens.settings(); });
     on("#unpause", "click", () => { S.pausedUntil = 0; save(); screens.settings(); });
     on("#exp", "click", () => {
-      const blob = new Blob([JSON.stringify(S, null, 1)], { type: "application/json" });
-      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "duse-zaloha-" + todayKey() + ".json"; a.click();
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 1)], { type: "application/json" }));
+      a.download = "duse-zaloha-" + todayKey() + ".json"; a.click();
     });
     on("#imp", "click", () => $app.querySelector("#impFile").click());
     on("#impFile", "change", e => {
       const f = e.target.files[0]; if (!f) return;
-      f.text().then(txt => { const d = JSON.parse(txt); if (!d || typeof d.xp !== "number") throw new Error(); localStorage.setItem(KEY, txt); S = load(); toast("Záloha nahrána"); go("home"); })
+      f.text().then(txt => { const d = JSON.parse(txt); if (!d || typeof d.xp !== "number") throw new Error(); localStorage.setItem(KEY, txt); S = load(); toast("Záloha nahrána"); go("game"); })
         .catch(() => toast("Tohle není platná záloha"));
     });
-    on("#reset", "click", () => {
-      if (confirm("Opravdu smazat všechen progres? Nejde to vrátit.")) { localStorage.removeItem(KEY); S = load(); go("home"); }
-    });
+    on("#reset", "click", () => { if (confirm("Opravdu smazat všechen progres? Nejde to vrátit.")) { localStorage.removeItem(KEY); S = load(); go("game"); } });
   };
 
-  // ---------- Instalace a offline ----------
-  let deferredPrompt = null;
-  window.addEventListener("beforeinstallprompt", e => {
-    e.preventDefault(); deferredPrompt = e;
-    const box = document.getElementById("install");
-    if (box) { box.hidden = false; on("#installBtn", "click", doInstall); }
-  });
-  function doInstall() {
-    if (!deferredPrompt) return;
-    deferredPrompt.prompt();
-    deferredPrompt.userChoice.finally(() => { deferredPrompt = null; const b = document.getElementById("install"); if (b) b.hidden = true; });
-  }
-  if ("serviceWorker" in navigator && location.protocol !== "file:") {
-    navigator.serviceWorker.register("sw.js").catch(() => {});
-  }
+  // ---------- Offline ----------
+  if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js").catch(() => {});
 
-  // test hook
-  window.__duse = { get state() { return S; }, go, buildSession, currentLayer };
-
-  const start = new URLSearchParams(location.search).get("go");
-  go(start === "session" ? "home" : "home");
-  if (start === "session" && S.introSeen) startSession(false);
+  window.__duse = { get state() { return S; }, go, get game() { return game; }, nextStep, riddleState };
+  go("game");
 })();
