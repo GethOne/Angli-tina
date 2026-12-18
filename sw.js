@@ -1,5 +1,5 @@
 /* Offline: aplikace se uloží do telefonu. Při změně souborů zvyš VERSION. */
-const VERSION = "duse-v2.1.0";
+const VERSION = "duse-v2.2.0";
 const FILES = ["./", "index.html", "style.css", "app.js", "data.js", "fsrs.js", "sprites.js", "rooms.js", "manifest.webmanifest",
   "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png"];
 
@@ -14,7 +14,7 @@ self.addEventListener("activate", e => {
 self.addEventListener("fetch", e => {
   if (e.request.method !== "GET" || new URL(e.request.url).origin !== location.origin) return;
   e.respondWith(
-    fetch(e.request).then(r => {
+    fetch(e.request, { cache: "no-cache" }).then(r => {
       const copy = r.clone();
       caches.open(VERSION).then(c => c.put(e.request, copy));
       return r;

@@ -126,6 +126,7 @@
   }
   const shadowIds = () => dueIds().slice(0, MAX_SHADOWS);
   function grade(id, g) {
+    if (typeof practice !== "undefined" && practice) return;
     const prev = S.cards[id] || { first: Date.now() };
     S.cards[id] = Object.assign(window.FSRS.review(prev, g), { first: prev.first || Date.now() });
     save();
@@ -262,7 +263,9 @@
       }
     } else {
       const left = rs.solved < RIDDLES_NEEDED ? `Další hádanka se objeví, až objevíš ${rs.nextAt} slov (máš ${rs.found}).` : "Všechny hádanky této místnosti jsou rozluštěné.";
-      p.innerHTML = `<p class="soft">Klepni na předmět, stín nebo kamkoli na podlahu. Jiskra ✦ znamená nové slovo.</p><p class="soft small">${left}</p>${r.lessons ? `<p class="small lessons">📖 V učebnici k této vrstvě: lekce ${esc(r.lessons)}</p>` : ""}`;
+      p.innerHTML = `<p class="soft">Klepni na předmět, stín nebo kamkoli na podlahu. Jiskra ✦ znamená nové slovo.</p><p class="soft small">${left}</p>${r.lessons ? `<p class="small lessons">📖 V učebnici k této vrstvě: lekce ${esc(r.lessons)}</p>` : ""}
+        ${Object.keys(S.cards).length ? `<button class="ghost" id="practice">⚔️ Cvičný souboj (stíny teď nejsou, tohle je trénink)</button>` : ""}`;
+      on("#practice", "click", practiceBattle, p);
     }
   }
 
@@ -405,10 +408,17 @@
   }
 
   let battle = null;
+  let practice = false;
   function startBattle(sid) {
     const others = shadowIds().filter(x => x !== sid).slice(0, 2);
-    act();
+    act(); practice = false;
     go("battle", [sid].concat(others));
+  }
+  function practiceBattle() {
+    const known = shuffle(Object.keys(S.cards).filter(wordById)).slice(0, 3);
+    if (!known.length) return toast("Nejdřív objev pár slov v předmětech.");
+    act(); practice = true;
+    go("battle", known);
   }
 
   screens.battle = (ids) => {
@@ -420,7 +430,7 @@
     };
     const first = !S.story.seen.battle;
     h(`<section class="screen battle">
-      <div class="b-top"><b>⚔️ Souboj se stíny</b><button class="ghost small" id="flee">Ustoupit</button></div>
+      <div class="b-top"><b>⚔️ ${practice ? "Cvičný souboj" : "Souboj se stíny"}</b><button class="ghost small" id="flee">Ustoupit</button></div>
       ${first ? `<p class="note small">Správná odpověď = zásah. Když se spleteš, stín tě zasáhne a uteče. Prohrát se ale nedá, nejhorší je ústup.</p>` : ""}
       <div class="b-scene" id="scene"><canvas id="bcv"></canvas></div>
       <div class="b-stats"><span id="hearts"></span><span id="combo"></span></div>
