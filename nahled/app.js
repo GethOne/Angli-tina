@@ -344,8 +344,10 @@
   // příšery se objevují i během hraní
   setInterval(() => { if (game && !battle) { game.sync(); refreshQuest(); refreshHud(); } }, 15000);
 
+  let briefFor = null;
   function storyOnEnter(m) {
     const v = V();
+    if (briefFor !== m.id) briefFor = null;
     if (!v.seen.intro) {
       v.seen.intro = 1; save();
       const lines = (S.story && S.story.seen && Object.keys(S.story.seen).length ? [{ who: "narrator", cs: "Verze 3: nový příběh a nový svět. Tvoje objevená slova, XP, předměty a schopnosti zůstaly." }] : []).concat(STORY.intro);
@@ -362,8 +364,11 @@
       ], () => { refreshQuest(); if (m.id === "inn" && !v.flags.cellarOpen && innFound() >= CELLAR_AT) openCellar(false); });
     }
     if (m.id === "inn" && !v.flags.cellarOpen && innFound() >= CELLAR_AT) return openCellar(false);
-    if (m.id === "guild" && !v.seen.guild) { v.seen.guild = 1; save(); return dialog(STORY.guildIntro, refreshQuest); }
-    if (m.id === "cellar" && !v.seen.cellar) { v.seen.cellar = 1; save(); return dialog([{ who: "narrator", cs: "Ve sklepě je tma. Slyšíš pištění. Někde vzadu svítí dvě žluté oči." }], refreshQuest); }
+    if (m.id === "guild" && !v.seen.guild) { v.seen.guild = 1; briefFor = m.id; save(); return dialog(STORY.guildIntro.concat((m.mission && missionBrief(m)) || []), refreshQuest); }
+    const brief = m.mission && briefFor !== m.id ? missionBrief(m) : null;
+    if (m.mission) briefFor = m.id;
+    if (m.id === "cellar" && !v.seen.cellar) { v.seen.cellar = 1; save(); return dialog([{ who: "narrator", cs: "Ve sklepě je tma. Slyšíš pištění. Někde vzadu svítí dvě žluté oči." }].concat(brief || []), refreshQuest); }
+    if (brief) return dialog(brief, refreshQuest);
   }
 
   function idleSheet() {
@@ -726,11 +731,32 @@
     render();
   };
 
+  // ---------- Sbírka hádanek a zadání mise ----------
+  screens.puzzles = () => {
+    const P = window.PUZZLES || {}, met = new Set();
+    Object.values(M).forEach(m => (m.objects || []).forEach(o => { if (o.puzzle && puzzleDone(m.id, o.id)) met.add(o.puzzle); }));
+    h(`<section class="screen">${back("game", "Zpět do hry")}<h1>🧩 Sbírka hádanek</h1>
+      <p class="soft small">V každé misi potkáš jednu nebo dvě. Tady si můžeš zahrát kteroukoli, za trénink dostaneš jen trochu XP. Předměty dávají hádanky v misích.</p>
+      ${(window.PUZZLE_ORDER || []).filter(k => P[k]).map(k => `<button class="list-item" data-pz="${k}"><b>${P[k].icon} ${esc(P[k].name)}${met.has(k) ? " ✓" : ""}</b><small>${esc(P[k].trains)}</small></button>`).join("")}
+    </section>`);
+    bindBack();
+    on("[data-pz]", "click", e => go("puzzle", { kind: e.currentTarget.dataset.pz, map: "practice", id: "practice" }));
+  };
+  function missionBrief(m) {
+    const P = window.PUZZLES || {}, pz = (m.objects || []).filter(o => o.puzzle && P[o.puzzle]);
+    const rs = riddleState(m.id), riddles = (m.riddles || []).length;
+    const open = pz.filter(o => !puzzleDone(m.id, o.id));
+    if (!open.length && (!riddles || rs.solved >= RIDDLES_NEEDED)) return null;
+    const lines = pz.map(o => `${puzzleDone(m.id, o.id) ? "✓" : P[o.puzzle].icon} ${P[o.puzzle].name} (${o.cs}): ${P[o.puzzle].how}`);
+    if (riddles) lines.push(`🗝️ Hádanky: ${(STORY.names || {})[m.riddleGiver] || "Někdo"} dá ${RIDDLES_NEEDED} ${RIDDLES_NEEDED < 5 ? "hádanky" : "hádanek"}, jak budeš objevovat slova (vyřešeno ${Math.min(rs.solved, RIDDLES_NEEDED)}).`);
+    return [{ who: "narrator", brief: true, cs: `📜 Zadání mise: ${m.name}\n` + lines.join("\n") }];
+  }
+
   // ---------- Jazykové hádanky: osmisměrka a pexeso ----------
   const puzzleKey = (mapId, id) => mapId + ":" + id;
   const puzzleDone = (mapId, id) => !!((V().puzzles || {})[puzzleKey(mapId, id)]);
   function puzzleWords(mapId, k, maxLen) {
-    const m = M[mapId], n = m.episode || epNow();
+    const m = M[mapId] || { episode: epNow() }, n = m.episode || epNow();
     let ws = epWords(n).map(wordById).filter(w => w && S.cards[w.id] && /^[a-z]+$/i.test(coreEn(w)) && coreEn(w).length >= 3 && coreEn(w).length <= maxLen);
     if (ws.length < k) ws = ws.concat(epWords(n).map(wordById).filter(w => w && !ws.includes(w) && /^[a-z]+$/i.test(coreEn(w)) && coreEn(w).length >= 3 && coreEn(w).length <= maxLen));
     return shuffle(ws).slice(0, k);
@@ -740,6 +766,7 @@
     const key = puzzleKey(cfg.map, cfg.id), today = todayKey(), first = !V().puzzles[key], daily = V().puzzleDay !== today;
     V().puzzles[key] = (V().puzzles[key] || 0) + 1;
     let got = null;
+    if (cfg.map === "practice") { addXp(3); save(); buzz("win"); return null; }
     if (first || daily) { V().puzzleDay = today; got = randomItem(); giveItem(got); addXp(first ? 20 : 10, label); } else addXp(3);
     save(); buzz("win");
     return got;
@@ -771,15 +798,43 @@
     }
     return null;
   }
+  function puzzlePool(ep, k, filter) {
+    const cur = EPS[ep - 1] ? EPS[ep - 1].wordsLayer : 1;
+    const okW = (w) => w && filter(w);
+    const known = allWords().filter(w => w.layer <= cur && S.cards[w.id] && okW(w));
+    let out = shuffle(known.filter(w => w.layer === cur)).concat(shuffle(known.filter(w => w.layer !== cur)));
+    if (out.length < k) out = out.concat(shuffle(allWords().filter(w => w.layer === cur && !S.cards[w.id] && okW(w))));
+    return out.slice(0, k);
+  }
   screens.puzzle = (cfg) => {
     cfg = cfg || { kind: "words", map: curMap().id, id: "grid" };
-    const m = M[cfg.map] || curMap(), o = (m.objects || []).find(x => x.id === cfg.id) || { cs: "hádanka", en: "a puzzle" };
+    const practice = cfg.map === "practice";
+    const m = practice ? { id: "practice", episode: epNow(), objects: [] } : (M[cfg.map] || curMap()), o = (m.objects || []).find(x => x.id === cfg.id) || { cs: "hádanka", en: "a puzzle" };
+    const backTo = practice ? "puzzles" : "game";
+    const PZ = (window.PUZZLES || {})[cfg.kind];
+    if (PZ && PZ.run) {
+      const ep = m.episode || epNow();
+      h(`<section class="screen puzzle pz-${cfg.kind}">${back(backTo, "Zpět")}<h1>${PZ.icon} ${esc(PZ.name)}</h1>
+        <p class="soft small">${esc(o.line || "")} ${esc(PZ.how)}</p><div id="pzBody"></div><div id="pzOut"></div></section>`);
+      bindBack();
+      const ctx = {
+        root: $app.querySelector("#pzBody"), out: $app.querySelector("#pzOut"), ep, all: allWords(),
+        pool: (k, f) => puzzlePool(ep, k, f), esc, shuffle, speak, buzz, norm, coreEn, makeError, toast, score: speechScore,
+        none: () => { toast("Nejdřív objev víc slov."); go(backTo); },
+        win: (msg) => {
+          const got = puzzleWin(cfg, PZ.name + "!");
+          ctx.out.innerHTML = `<div class="feedback ok">${esc(msg)}${got ? ` Odměna: ${ITEMS[got].icon} ${esc(ITEMS[got].cs)}` : ""}</div><button class="primary big" id="pzBack">${practice ? "Zpět do sbírky" : "Zpět do hry"}</button>`;
+          on("#pzBack", "click", () => go(backTo)); ctx.out.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+      };
+      return PZ.run(ctx);
+    }
     if (cfg.kind === "pairs") return pairsPuzzle(cfg, o);
     const N = 8, words = puzzleWords(m.id, 6, N);
-    if (words.length < 3) { toast("Nejdřív objev víc slov."); return go("game"); }
-    const G = makeGrid(words, N); if (!G) return go("game");
+    if (words.length < 3) { toast("Nejdřív objev víc slov."); return go(backTo); }
+    const G = makeGrid(words, N); if (!G) return go(backTo);
     const found = new Set(); let start = null;
-    h(`<section class="screen puzzle">${back("game", "Zpět")}<h1>🧩 Osmisměrka</h1>
+    h(`<section class="screen puzzle">${back(backTo, "Zpět")}<h1>🧩 Osmisměrka</h1>
       <p class="soft small">${esc(o.line || "")} Najdi anglická slova. Hledej všemi směry, i pozpátku a šikmo. Klepni na první a pak na poslední písmeno slova.</p>
       <div class="ws-grid" style="--n:${N}">${G.g.map((row, y) => row.map((c, x) => `<button class="ws-c" data-x="${x}" data-y="${y}">${c}</button>`).join("")).join("")}</div>
       <div class="ws-list">${G.placed.map((p, i) => `<span class="ws-w" id="ww${i}"><b>${esc(p.w.cs)}</b><i>?</i></span>`).join("")}</div>
@@ -801,16 +856,16 @@
       if (found.size === G.placed.length) {
         const got = puzzleWin(cfg, "Osmisměrka!");
         $app.querySelector("#pzOut").innerHTML = `<div class="feedback ok">Všechna slova nalezena!${got ? ` Odměna: ${ITEMS[got].icon} ${esc(ITEMS[got].cs)}` : ""}</div><button class="primary big" id="pzBack">Zpět do hry</button>`;
-        on("#pzBack", "click", () => go("game"));
+        on("#pzBack", "click", () => go(backTo));
       }
     }));
   };
   function pairsPuzzle(cfg, o) {
-    const m = M[cfg.map] || curMap(), words = puzzleWords(m.id, 6, 12);
-    if (words.length < 3) { toast("Nejdřív objev víc slov."); return go("game"); }
+    const m = cfg.map === "practice" ? { id: "practice" } : (M[cfg.map] || curMap()), words = puzzleWords(m.id, 6, 12), backTo = cfg.map === "practice" ? "puzzles" : "game";
+    if (words.length < 3) { toast("Nejdřív objev víc slov."); return go(backTo); }
     const cards = shuffle(words.flatMap((w, i) => [{ i, t: coreEn(w), en: true }, { i, t: w.cs.split(",")[0], en: false }]));
     let open = [], done = new Set(), moves = 0, lock = false;
-    h(`<section class="screen puzzle">${back("game", "Zpět")}<h1>🃏 Krysí karty</h1>
+    h(`<section class="screen puzzle">${back(backTo, "Zpět")}<h1>🃏 Pexeso</h1>
       <p class="soft small">${esc(o.line || "")} Najdi dvojice: anglické slovo a jeho český význam.</p>
       <div class="pairs">${cards.map((c, k) => `<button class="card-p" data-k="${k}"><span>${esc(c.t)}</span></button>`).join("")}</div>
       <p class="soft small center" id="moves">Tahů: 0</p><div id="pzOut"></div>
@@ -828,7 +883,7 @@
         if (done.size === words.length) {
           const got = puzzleWin(cfg, "Pexeso!");
           $app.querySelector("#pzOut").innerHTML = `<div class="feedback ok">Všechny dvojice! ${moves} tahů.${got ? ` Odměna: ${ITEMS[got].icon} ${esc(ITEMS[got].cs)}` : ""}</div><button class="primary big" id="pzBack">Zpět do hry</button>`;
-          on("#pzBack", "click", () => go("game"));
+          on("#pzBack", "click", () => go(backTo));
         }
       } else {
         lock = true;
@@ -1555,7 +1610,7 @@
         ${img ? `<canvas class="dlg-face" id="face"></canvas>` : ""}
         <div class="dlg-body">
           ${name ? `<div class="kicker">${esc(name)}</div>` : ""}
-          ${l.en ? `<div class="dlg-en">${esc(l.en)} ${speakBtn(l.en, false)}</div><div class="dlg-cs">${esc(l.cs)}</div>` : `<div class="dlg-narr">${esc(l.cs)}</div>`}
+          ${l.en ? `<div class="dlg-en">${esc(l.en)} ${speakBtn(l.en, false)}</div><div class="dlg-cs">${esc(l.cs)}</div>` : `<div class="dlg-narr${l.brief ? " brief" : ""}">${esc(l.cs)}</div>`}
           <button class="primary" id="dlgNext">${i < lines.length - 1 ? "Dál ▸" : "Pokračovat"}</button>
         </div></div>`;
       if (img) {
@@ -1582,6 +1637,7 @@
       <div class="list">
         <button class="list-item" data-go="tree"><b>🌳 Strom dovedností</b><small>Epizody, uzly, zkoušky a odznaky</small></button>
         <button class="list-item" data-go="book"><b>📘 Kniha kouzel</b><small>Gramatika jako myšlenkové mapy</small></button>
+        <button class="list-item" data-go="puzzles"><b>🧩 Sbírka hádanek</b><small>Všechny jazykové hádanky na trénink</small></button>
         <button class="list-item" data-go="skills"><b>⚔️ Schopnosti hrdiny</b><small>${freePoints() ? "Volné body: " + freePoints() : "Empatie, Vhled, Odvaha…"}</small></button>
         <button class="list-item" data-go="bag"><b>🎒 Batoh</b><small>Předměty a odznaky</small></button>
         <button class="list-item" data-go="bestiary"><b>👹 Bestiář</b><small>Příšery a jak je porazit</small></button>
@@ -1730,7 +1786,7 @@
         <input type="file" id="impFile" accept="application/json" hidden>
       </div>
       <button class="link-danger" id="reset">Smazat všechen progres</button>
-      <p class="soft small center">Do hloubi duše · verze 3.1 (mise a Kniha kouzel)</p>
+      <p class="soft small center">Do hloubi duše · verze 3.2 (sbírka hádanek)</p>
     </section>`);
     bindBack();
     on("#vib", "input", e => { st.vib = +e.target.value; $app.querySelector("#vibName").textContent = VIB_NAMES[st.vib]; save(); buzz("ok"); });

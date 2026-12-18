@@ -79,6 +79,19 @@
     for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) if ((i * 7 + j * 3) % 5 !== 0) g.fillRect(X + 3 + i * 3, Y + 3 + j * 3, 2, 2);
     if (Math.floor(now / 600) % 2) { g.fillStyle = "#ffd75e"; g.fillRect(X + 3, Y + 6, 8, 2); }
   }
+  function drawStones(g, X, Y, now) {
+    g.fillStyle = "#00000050"; g.fillRect(X + 1, Y + 13, 14, 3);
+    const st = (x, y, c) => { g.fillStyle = "#3a3440"; g.fillRect(x, y, 6, 5); g.fillStyle = "#6a6270"; g.fillRect(x, y, 6, 1); g.fillStyle = c; g.fillRect(x + 2, y + 2, 2, 1); };
+    st(X + 1, Y + 9, "#c8b890"); st(X + 8, Y + 9, "#c8b890"); st(X + 4, Y + 4, "#ffd75e");
+    const f = Math.floor(now / 120) % 10; g.fillStyle = "#8a8090"; g.fillRect(X + 12, Y - 2 + f, 2, 2);
+  }
+  function drawNotes(g, X, Y, now) {
+    g.fillStyle = "#00000045"; g.fillRect(X + 2, Y + 12, 13, 3);
+    g.fillStyle = "#4e2e14"; g.fillRect(X + 2, Y + 4, 12, 9);
+    g.fillStyle = "#f2e8cc"; g.fillRect(X + 3, Y + 3, 10, 8); g.fillStyle = "#8a7a60"; for (let i = 0; i < 3; i++) g.fillRect(X + 4, Y + 5 + i * 2, 8, 1);
+    g.fillStyle = "#3b4aa8"; g.fillRect(X + 11, Y + 1, 1, 7);
+    if (Math.floor(now / 700) % 2) { g.fillStyle = "#ffd75e"; g.fillRect(X + 12, Y + 1, 1, 1); }
+  }
   function drawCounter(g, X, Y) {
     g.fillStyle = "#00000045"; g.fillRect(X + 2, Y + 14, 46, 3);
     g.fillStyle = "#2a1608"; g.fillRect(X, Y + 1, 48, 15);
@@ -218,7 +231,7 @@
         { id: "torch2", x: 10, y: 1, draw: drawTorch, light: true, wall: true, en: "a torch", cs: "pochodeň", line: "Pochodeň slabě hoří." },
         { id: "message", x: 11, y: 1, draw: drawScratches, wall: true, en: "a message on the wall", cs: "vzkaz na zdi", words: ["why", "because"], line: "Někdo vyškrábal do zdi slova. Ptá se proč." },
         { id: "cbar3", spr: "crate", x: 12, y: 2, en: "a crate", cs: "bedna", line: "Bedna plná slámy." },
-        { id: "cards", x: 10, y: 4, draw: drawCards, puzzle: "pairs", en: "rat cards", cs: "krysí karty", line: "Na sudu leží karty. Krysy s nimi hrají o slova." },
+        { id: "stones", x: 10, y: 4, draw: drawStones, puzzle: "tetris", en: "falling stones", cs: "padající kameny", line: "Ze stropu se sypou kameny s písmeny." },
         { id: "chains", x: 5, y: 5, draw: drawChains, wall: true, en: "old chains", cs: "staré řetězy", words: ["never", "guilty"], line: "Staré řetězy na zdi. Kdo tu byl zavřený?" },
         { id: "page", spr: "scroll", x: 8, y: 7, under: true, block: false, text: "s2", en: "an old page", cs: "stará stránka", line: "Stará stránka z knihy. Je na ní drak." },
         { id: "torch3", x: 6, y: 8, draw: drawTorch, light: true, wall: true, en: "a torch", cs: "pochodeň", line: "Pochodeň slabě hoří." },
@@ -266,7 +279,8 @@
         { id: "scroll2", spr: "scroll", x: 3, y: 8, under: true, block: false, text: "t2", en: "a scroll", cs: "svitek", line: "Svitek o bezpečném místě." },
         { id: "scroll3", spr: "scroll", x: 8, y: 8, under: true, block: false, text: "t3", en: "a scroll", cs: "svitek", line: "Svitek o dospívající dívce." },
         { id: "gbook", spr: "scroll", x: 9, y: 6, under: true, block: false, text: "s3", en: "the guild book", cs: "kniha cechu", line: "Kronika Cechu léčitelů." },
-        { id: "gpuzzle", spr: "chest", x: 11, y: 9, puzzle: "words", en: "a puzzle box", cs: "skříňka s hádankou", line: "Skříňka s mřížkou písmen. Otevře se, když najdeš slova." }
+        { id: "gpuzzle", spr: "chest", x: 11, y: 9, puzzle: "crossword", en: "a puzzle box", cs: "skříňka s křížovkou", line: "Na víku skříňky je křížovka. Otevře se, když ji vyplníš." },
+        { id: "gclient", draw: drawNotes, x: 11, y: 5, puzzle: "client", en: "session notes", cs: "zápisky ze sezení", line: "Elin tu nechala zápisky. „Zkus, jak bys odpověděl klientům ty.“" }
       ],
       exits: [{ x: 5, y: 9, to: "town", tx: 18, ty: 6, dir: "down" }, { x: 6, y: 9, to: "town", tx: 18, ty: 6, dir: "down" }],
       riddleGiver: "elin2",
