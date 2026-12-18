@@ -12,9 +12,9 @@
 
   window.ROOMS = {
     1: {
-      title: "Pokoj masek", start: [4, 9], stages: [0, 1, 2], lessons: "1–2, 59–60, 65–66", chestAt: [7, 9],
+      title: "Hostinec: Pokoj masek", start: [4, 9], stages: [0, 1, 2], lessons: "1–2, 59–60, 65–66", chestAt: [7, 9],
       relic: { id: "mask", en: "the cracked mask", cs: "prasklá maska", icon: "🎭", lore: ["Behind every mask there is a face.", "Behind every face there is a feeling."], loreCs: ["Za každou maskou je tvář.", "Za každou tváří je pocit."] },
-      wall: ["#3a2a4a", "#46335a"], floor: ["#5a4560", "#523e58"],
+      wall: ["#4a2f3a", "#7a5060"], floor: ["#8a5a3a", "#7c5034"], floorStyle: "wood", seed: 1,
       riddleGiver: "mirror",
       objects: [
         { id: "window", spr: "window", x: 2, y: 1, en: "the window", cs: "okno", words: ["sad", "lonely", "sometimes"], line: "Za oknem prší." },
@@ -38,7 +38,8 @@
       ],
       story: {
         intro: [
-          { who: "narrator", cs: "Probouzíš se v tichém pokoji. Na stěně visí masky. Venku prší." },
+          { who: "narrator", cs: "Probouzíš se v hostinci v městečku Útočiště. Na stěně pokoje visí masky." },
+          { who: "narrator", cs: "Venku padá sníh, i když je léto. Nad střechami přeletěl bílý drak a lidé v ulicích ztichli." },
           { who: "mirror", en: "Who are you? How do you feel?", cs: "Kdo jsi? Jak se cítíš?" },
           { who: "narrator", cs: "Duše k tobě mluví jazykem, kterému zatím nerozumíš. Slova jsou ukrytá v předmětech. Klepni na předmět s jiskrou ✦." }
         ],
@@ -52,18 +53,19 @@
         ],
         doorOpen: [
           { who: "mirror", en: "You are not afraid now. Go.", cs: "Teď už se nebojíš. Jdi." },
-          { who: "narrator", cs: "Dveře se otevřely. Za nimi vedou schody hlouběji do duše." }
+          { who: "narrator", cs: "Dveře se otevřely. Scházíš dolů a vycházíš do zasněžené ulice. Na konci ulice stojí radnice." }
         ]
       },
       next: 2
     },
     2: {
-      title: "Vstupní hala", start: [4, 9], stages: [3, 4], lessons: "3–8, 37, 44–45", chestAt: [8, 10],
+      title: "Radnice", start: [4, 9], stages: [3, 4], lessons: "3–8, 37, 44–45", chestAt: [8, 10],
       relic: { id: "notebook", en: "the old notebook", cs: "starý zápisník", icon: "📓", lore: ["The first question is: How are you?", "The second question is: How are you, really?"], loreCs: ["První otázka zní: Jak se máš?", "Druhá otázka zní: Jak se máš doopravdy?"] },
-      wall: ["#2b2350", "#352c63"], floor: ["#4a3a6a", "#433562"],
+      wall: ["#2f3466", "#5a6198"], floor: ["#7a7a8e", "#6c6c82"], floorStyle: "stone", seed: 2,
       riddleGiver: "mentor",
       objects: [
-        { id: "door", spr: "door", x: 1, y: 1, en: "the door", cs: "dveře", words: ["boundary", "relationship"], door: true, line: "Dveře hlouběji. Chrání sezení." },
+        { id: "door", spr: "door", x: 1, y: 1, en: "the door", cs: "dveře", words: ["boundary", "relationship"], door: true, line: "Dveře ven z města. Za nimi začíná cesta k drakovi." },
+        { id: "board", spr: "board", x: 3, y: 1, en: "the notice board", cs: "vývěska", words: [], board: true, line: "Vývěska s prosbami o pomoc. Lidé z Útočiště potřebují hrdinu." },
         { id: "clock", spr: "clock", x: 4, y: 1, en: "the clock", cs: "hodiny", words: ["session", "appointment", "progress"], line: "Hodiny tiše tikají." },
         { id: "window", spr: "window", x: 6, y: 1, en: "the window", cs: "okno", words: [], line: "Venku je klidný den." },
         { id: "bookshelf", spr: "bookshelf", x: 8, y: 2, en: "the bookshelf", cs: "knihovna", words: ["story", "memory", "remember"], line: "Každá kniha je něčí příběh." },
@@ -88,9 +90,11 @@
       ],
       story: {
         intro: [
-          { who: "narrator", cs: "Scházíš po schodech do teplé místnosti. U okna stojí žena s šedivými vlasy." },
+          { who: "narrator", cs: "V radnici je teplo. Sem chodí lidé z Útočiště, když je jim těžko. U okna stojí žena s šedivými vlasy." },
           { who: "mentor", en: "Hello. I am your guide. I listen. You talk.", cs: "Ahoj. Jsem tvoje průvodkyně. Já poslouchám. Ty mluvíš." },
-          { who: "mentor", en: "In this room, people share their stories. Find the words.", cs: "V této místnosti lidé sdílejí své příběhy. Najdi slova." }
+          { who: "mentor", en: "A white dragon lives on the Frozen Peak. Its name is Frost.", cs: "Na Ledovém vrchu žije bílý drak. Jmenuje se Mráz." },
+          { who: "mentor", en: "When Frost is near, people go cold inside. They stop feeling.", cs: "Když je Mráz nablízku, lidé uvnitř zchladnou. Přestanou cítit." },
+          { who: "mentor", en: "Look at the notice board. People need help. But first, learn the words of this room.", cs: "Podívej se na vývěsku. Lidé potřebují pomoc. Ale nejdřív se nauč slova této místnosti." }
         ],
         riddleStart: [
           { who: "mentor", en: "Good. Now I have questions for you.", cs: "Dobře. Teď mám pro tebe otázky." },
@@ -101,7 +105,7 @@
         ],
         doorOpen: [
           { who: "mentor", en: "You are ready. Go deeper. I am with you.", cs: "Jsi připravený. Jdi hlouběji. Jsem s tebou." },
-          { who: "narrator", cs: "Překračuješ práh. Za dveřmi je Labyrint dětství. Tahle část příběhu se teprve píše a přijde v další verzi." }
+          { who: "narrator", cs: "Vycházíš z radnice. Cesta z Útočiště vede přes most do lesa ke Starému domu. Tahle část příběhu se teprve píše a přijde v další verzi. Na vývěsce uvidíš, co čeká dál." }
         ]
       },
       next: null
@@ -119,10 +123,55 @@
     rows.forEach((r, j) => { for (let i = 0; i < r.length; i++) { const ch = r[i]; if (ch !== ".") { x.fillStyle = window.PALETTE[ch]; x.fillRect(i, j, 1, 1); } } });
     return (cache[name] = c);
   }
+  window.spriteCanvas = sprite;
   window.drawSprite = function (canvas, name, scale) {
     canvas.width = T * scale; canvas.height = T * scale;
     const x = canvas.getContext("2d"); x.imageSmoothingEnabled = false;
     x.drawImage(sprite(name), 0, 0, T * scale, T * scale);
+  };
+
+  // ---------- Textury (podlaha, zdi) ----------
+  function shade(hex, k) {
+    const n = parseInt(hex.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255];
+    return "#" + c.map(v => Math.max(0, Math.min(255, Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k)))).map(v => v.toString(16).padStart(2, "0")).join("");
+  }
+  window.shadeColor = shade;
+  function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  window.paintWall = function (b, wall, x0, y0, w, h, seed) {
+    const rnd = rng(seed || 7);
+    b.fillStyle = shade(wall[0], -0.35); b.fillRect(x0, y0, w, h);
+    for (let y = 0; y < h - 4; y += 4) for (let x = -((y / 4) % 2) * 4; x < w; x += 8) {
+      b.fillStyle = shade(wall[1], (rnd() - 0.5) * 0.16); b.fillRect(x0 + x + 1, y0 + y + 1, 7, 3);
+      b.fillStyle = shade(wall[1], 0.12); b.fillRect(x0 + x + 1, y0 + y + 1, 7, 1);
+    }
+    b.fillStyle = shade(wall[0], -0.6); b.fillRect(x0, y0, w, 2);
+    b.fillStyle = shade(wall[1], 0.3); b.fillRect(x0, y0 + 2, w, 1);
+    b.fillStyle = shade(wall[0], -0.3); b.fillRect(x0, y0 + h - 5, w, 3);
+    b.fillStyle = shade(wall[1], 0.25); b.fillRect(x0, y0 + h - 5, w, 1);
+    b.fillStyle = "#0a0818"; b.fillRect(x0, y0 + h - 2, w, 2);
+  };
+  window.paintFloor = function (b, floor, style, x0, y0, w, h, seed) {
+    const rnd = rng(seed || 3);
+    if (style === "stone") {
+      b.fillStyle = shade(floor[0], -0.5); b.fillRect(x0, y0, w, h);
+      for (let y = 0; y < h; y += 8) for (let x = -((y / 8) % 2) * 4; x < w; x += 8) {
+        b.fillStyle = shade(floor[(x / 8 + y / 8) & 1 ? 1 : 0], (rnd() - 0.5) * 0.14); b.fillRect(x0 + x + 1, y0 + y + 1, 7, 7);
+        b.fillStyle = shade(floor[0], 0.18); b.fillRect(x0 + x + 1, y0 + y + 1, 6, 1);
+        b.fillStyle = shade(floor[0], -0.25); b.fillRect(x0 + x + 2, y0 + y + 7, 6, 1);
+      }
+    } else {
+      for (let y = 0; y < h; y += 4) {
+        const row = y / 4; let x = -((row * 7) % 20);
+        while (x < w) {
+          const len = 14 + Math.floor(rnd() * 16);
+          b.fillStyle = shade(floor[row % 2], (rnd() - 0.5) * 0.14); b.fillRect(x0 + x, y0 + y, len, 3);
+          if (rnd() < 0.3) { b.fillStyle = shade(floor[0], -0.2); b.fillRect(x0 + x + 3 + Math.floor(rnd() * 8), y0 + y + 1, 2, 1); }
+          b.fillStyle = shade(floor[0], -0.5); b.fillRect(x0 + x + len - 1, y0 + y, 1, 3);
+          x += len;
+        }
+        b.fillStyle = shade(floor[0], -0.45); b.fillRect(x0, y0 + y + 3, w, 1);
+      }
+    }
   };
 
   // ---------- Engine ----------
@@ -140,9 +189,23 @@
     const fading = [];
     const shadowAt = (x, y) => Object.keys(shadowPos).find(id => shadowPos[id].x === x && shadowPos[id].y === y);
     const blockedByObj = (x, y) => room.objects.some(o => o.x === x && o.y === y && o.block !== false);
-    const walkable = (x, y) => x >= 0 && y >= (room.minY == null ? 2 : room.minY) && x < COLS && y < ROWS && !blockedByObj(x, y) && !shadowAt(x, y);
+    const walkable = (x, y) => x >= 0 && y >= (room.minY == null ? 2 : room.minY) && x < COLS && y < ROWS && !blockedByObj(x, y) && !shadowAt(x, y) && !(room.blocked && room.blocked(x, y));
 
-    const p = { x: room.start[0], y: room.start[1], fx: room.start[0], fy: room.start[1],  path: [], target: null, flip: false };
+    // statické pozadí místnosti a vinětu vykreslíme jen jednou
+    let bgCanvas = null;
+    if (!room.drawBg) {
+      bgCanvas = document.createElement("canvas"); bgCanvas.width = W; bgCanvas.height = H;
+      const g = bgCanvas.getContext("2d");
+      window.paintWall(g, room.wall, 0, 0, W, 2 * T, (room.seed || 1) * 31);
+      window.paintFloor(g, room.floor, room.floorStyle || "wood", 0, 2 * T, W, H - 2 * T, (room.seed || 1) * 17);
+      const sh = g.createLinearGradient(0, 2 * T, 0, 2 * T + 10); sh.addColorStop(0, "#00000070"); sh.addColorStop(1, "#00000000");
+      g.fillStyle = sh; g.fillRect(0, 2 * T, W, 10);
+    }
+    const vignette = document.createElement("canvas"); vignette.width = W; vignette.height = H;
+    { const g = vignette.getContext("2d"), rg = g.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, H * 0.75);
+      rg.addColorStop(0, "#00000000"); rg.addColorStop(1, room.vignette || "#000000a0"); g.fillStyle = rg; g.fillRect(0, 0, W, H); }
+
+    const p = { x: room.start[0], y: room.start[1], fx: room.start[0], fy: room.start[1], path: [], target: null, flip: false, dir: room.startDir || "up" };
     let marker = null, raf = 0, alive = true;
 
     function syncShadows() {
@@ -218,7 +281,7 @@
       const [nx, ny] = p.path[0];
       const sp = dt * 6;
       const dx = nx - p.fx, dy = ny - p.fy, d = Math.hypot(dx, dy);
-      if (dx) p.flip = dx < 0;
+      if (Math.abs(dx) > Math.abs(dy)) { p.dir = "side"; p.flip = dx < 0; } else if (dy) p.dir = dy < 0 ? "up" : "down";
       if (d <= sp) {
         p.fx = p.x = nx; p.fy = p.y = ny; p.path.shift();
         if (!p.path.length) arrive();
@@ -232,32 +295,27 @@
     }
 
     function draw(now) {
-      if (room.drawBg) room.drawBg(b, now, T); else {
-      b.fillStyle = room.wall[0]; b.fillRect(0, 0, W, T);
-      b.fillStyle = room.wall[1]; b.fillRect(0, T, W, T);
-      b.fillStyle = "#1a1530"; b.fillRect(0, 2 * T - 2, W, 2);
-      for (let y = 2; y < ROWS; y++) {
-        b.fillStyle = room.floor[y % 2]; b.fillRect(0, y * T, W, T);
-        b.fillStyle = "#00000022"; b.fillRect(0, y * T, W, 1);
-        for (let x = (y % 2) * 2; x < COLS; x += 3) b.fillRect(x * T + 5, y * T, 1, T);
-      }
-      }
+      if (room.drawBg) room.drawBg(b, now, T); else b.drawImage(bgCanvas, 0, 0);
       room.objects.filter(o => ["lamp", "candle", "fireplace"].includes(o.spr)).forEach(o => glow(o.x * T + 8, o.y * T + 6, "255,210,120", 40, 0.28));
       const door = room.objects.find(o => o.door);
       if (door && opts.doorOpen()) glow(door.x * T + 8, door.y * T + 8, "242,196,109", 26 + Math.sin(now / 300) * 3, 0.55);
       if (marker) { b.strokeStyle = "#f2c46d"; b.strokeRect(marker[0] * T + 1.5, marker[1] * T + 1.5, T - 3, T - 3); }
 
       room.objects.filter(o => o.block === false).forEach(o => b.drawImage(sprite(o.spr), o.x * T, o.y * T));
+      b.fillStyle = "#00000050";
+      room.objects.forEach(o => { if (o.block === false || o.y < 2 && !room.drawBg) return; b.beginPath(); b.ellipse(o.x * T + 8, o.y * T + 15, 7, 2.5, 0, 0, 7); b.fill(); });
       const list = room.objects.filter(o => o.block !== false).map(o => ({ y: o.y, o }))
         .concat(Object.keys(shadowPos).map(id => ({ y: shadowPos[id].y, sh: id })))
         .concat([{ y: p.fy + 0.01, player: true }]).sort((a, c) => a.y - c.y);
       list.forEach(it => {
         if (it.player) {
-          const bob = p.path.length ? Math.floor(now / 120) % 2 : 0;
-          const px = Math.round(p.fx * T), py = Math.round(p.fy * T) - 4 - bob;
+          const walk = p.path.length ? Math.floor(now / 140) % 2 : 0;
+          const px = Math.round(p.fx * T), py = Math.round(p.fy * T) - 3 - walk;
+          const name = { down: ["player", "playerD2"], up: ["playerU", "playerU2"], side: ["playerS", "playerS2"] }[p.dir][walk];
+          b.fillStyle = "#00000060"; b.beginPath(); b.ellipse(px + 8, Math.round(p.fy * T) + 14, 5, 2, 0, 0, 7); b.fill();
           b.save();
-          if (p.flip) { b.translate(px + T, py); b.scale(-1, 1); b.drawImage(sprite("player"), 0, 0); }
-          else b.drawImage(sprite("player"), px, py);
+          if (p.dir === "side" && p.flip) { b.translate(px + T, py); b.scale(-1, 1); b.drawImage(sprite(name), 0, 0); }
+          else b.drawImage(sprite(name), px, py);
           b.restore();
         } else if (it.sh) {
           const s = shadowPos[it.sh];
@@ -277,6 +335,8 @@
           b.fillRect(f.x * T + 8 + Math.cos(a) * k * 14, f.y * T + 8 + Math.sin(a) * k * 14 - k * 6, 2, 2);
         }
       }
+      if (room.drawFg) room.drawFg(b, now, T);
+      b.drawImage(vignette, 0, 0);
       const blink = Math.floor(now / 400) % 2;
       room.objects.forEach(o => {
         if (!o.glint && !o.words.some(opts.isNew)) return;

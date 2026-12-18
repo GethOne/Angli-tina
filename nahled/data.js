@@ -1,14 +1,15 @@
 /* Obsah: vrstvy duše (balíčky), slovíčka, texty s překladem, zajímavosti. */
 window.DATA = {
   layers: [
-    { id: 1, name: "Povrch", sub: "Persona", desc: "Základy a pocity. Duše mluví česky a první slova anglicky.", ready: true },
-    { id: 2, name: "Vstupní hala", sub: "Terapeutická místnost", desc: "Potkáváš průvodce. Slova ze sezení.", ready: true },
-    { id: 3, name: "Labyrint dětství", sub: "Dětství, rodičovství, vývoj", desc: "Vnitřní dítě a rodina.", ready: false },
-    { id: 4, name: "Rány", sub: "Trauma", desc: "Citlivá slova o bezpečí a hojení.", ready: false },
-    { id: 5, name: "Hlasy mladých", sub: "Slang Teen talk", desc: "Mladé postavy mluví slangem.", ready: false },
-    { id: 6, name: "Archiv metod", sub: "Psychodynamika, biosyntéza, daseinsanalýza", desc: "Svitky k přečtení.", ready: false },
-    { id: 7, name: "Jádro", sub: "Self", desc: "Duše mluví jen anglicky. Odpovídáš nahlas.", ready: false }
+    { id: 1, name: "Hostinec", sub: "Persona · pocity a základy", desc: "Probouzíš se v hostinci v Útočišti. Masky skrývají pocity.", ready: true },
+    { id: 2, name: "Radnice", sub: "Průvodkyně · slova ze sezení", desc: "Sem chodí lidé, když je jim těžko. Visí tu vývěska s úkoly.", ready: true },
+    { id: 3, name: "Starý dům v lese", sub: "Dětství, rodičovství, vývoj", desc: "V domě je zima. V noci tam pláče dítě. Minulý čas.", ready: false },
+    { id: 4, name: "Hluboký důl", sub: "Trauma", desc: "Horníci ztuhli strachy. Citlivá slova o bezpečí a hojení.", ready: false },
+    { id: 5, name: "Tábor u řeky", sub: "Slang Teen talk", desc: "Mladí s dospělými nemluví. Mluví po svém.", ready: false },
+    { id: 6, name: "Věž ozvěn", sub: "Psychodynamika, biosyntéza, daseinsanalýza", desc: "Staré knihy, které můžou drakovi pomoct.", ready: false },
+    { id: 7, name: "Ledový vrch", sub: "Self · drak Mráz", desc: "Drakovo doupě. Tady duše mluví jen anglicky.", ready: false }
   ],
+
 
   words: [
     // Vrstva 1: Povrch
@@ -38,7 +39,7 @@ window.DATA = {
     { id: "need", layer: 1, en: "to need", cs: "potřebovat", ex: "What do you need right now?", exCs: "Co právě teď potřebuješ?" },
     { id: "want", layer: 1, en: "to want", cs: "chtít", ex: "I want to feel better.", exCs: "Chci se cítit líp." },
 
-    // Vrstva 2: Vstupní hala
+    // Vrstva 2: Radnice
     { id: "client", layer: 2, en: "client", cs: "klient", ex: "The client comes every Monday.", exCs: "Klient chodí každé pondělí." },
     { id: "therapist", layer: 2, en: "therapist", cs: "terapeut", ex: "My therapist listens to me.", exCs: "Můj terapeut mě poslouchá." },
     { id: "session", layer: 2, en: "session", cs: "sezení", ex: "The session takes fifty minutes.", exCs: "Sezení trvá padesát minut." },
@@ -168,4 +169,14 @@ window.DATA.bestiary = [
     loreCs: "Stojí u každých dveří mezi vrstvami. Ptá se jen na jedno: opravdu znáš slova této místnosti?",
     tip: "Boss. 4 životy, po každém zásahu změní podobu a slovo.",
     taunts: [["Show me your words.", "Ukaž mi svá slova."], ["Not yet. Show me more.", "Ještě ne. Ukaž mi víc."]] }
+];
+
+/* Vývěska v radnici: hlavní příběh (vlastní příběh, struktura inspirovaná úkoly z vývěsky v klasických dobrodružstvích). */
+window.DATA.notices = [
+  { id: "n1", tier: 1, layer: 2, title: "Help in the Town Hall", en: "The Guide needs a helper. Learn the words of the Town Hall and answer her questions.", cs: "Průvodkyně potřebuje pomocníka. Nauč se slova radnice a odpověz na její otázky.", reward: "+30 XP, 🍵" },
+  { id: "n2", tier: 1, layer: 3, title: "The Old House", en: "Wanted: a brave helper. The old house in the forest is cold. At night, a child cries there.", cs: "Hledáme statečného pomocníka. Ve starém domě v lese je zima. V noci tam pláče dítě.", reward: "+50 XP" },
+  { id: "n3", tier: 1, layer: 5, title: "The River Camp", en: "The young people at the river camp do not talk to adults. Can you listen to them?", cs: "Mladí v táboře u řeky nemluví s dospělými. Dokážeš je vyslechnout?", reward: "+50 XP" },
+  { id: "n4", tier: 2, layer: 4, title: "The Deep Mine", en: "The miners are frozen with fear. Nobody goes into the mine now. Please help them.", cs: "Horníci ztuhli strachy. Do dolu teď nikdo nechodí. Prosím, pomoz jim.", reward: "+80 XP" },
+  { id: "n5", tier: 2, layer: 6, title: "The Tower of Echoes", en: "Old books in the tower can help us with the dragon. Find them and read them.", cs: "Staré knihy ve věži nám můžou s drakem pomoct. Najdi je a přečti.", reward: "+80 XP" },
+  { id: "n6", tier: 3, layer: 7, title: "The Dragon", en: "Frost, the white dragon, lives on the Frozen Peak. Who can go there and talk to it?", cs: "Mráz, bílý drak, žije na Ledovém vrchu. Kdo tam dokáže dojít a promluvit si s ním?", reward: "Konec příběhu" }
 ];

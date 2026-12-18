@@ -161,6 +161,7 @@
     const sh = shadowIds();
     const rs = riddleState(id);
     if (sh.length) return { icon: "👻", text: `Rozpusť stíny: ${sh.length}`, hl: { shadow: sh[0] } };
+    if (r.objects.some(o => o.board) && !S.story.seen.board) return { icon: "📜", text: "Přečti si vývěsku s prosbami o pomoc", hl: { obj: "board" } };
     if (rs.active) return { icon: "🗝️", text: "Hádanka: " + rs.active.en, riddle: true, hl: null };
     if (roomNew(r)) {
       const o = r.objects.find(x => x.words.some(w => wordById(w) && !S.cards[w]));
@@ -299,6 +300,7 @@
     const r = R[roomId];
     act();
     if (o.text) return go("text", o.text);
+    if (o.board) return go("board");
     if (o.chest) return openChest(roomId, o);
     if (o.door) {
       if (S.story.passed[roomId] && r.next) return enterRoom(r.next);
@@ -498,23 +500,84 @@
     on("[data-claim]", "click", e => { const q = QUESTS.find(x => x.id === e.currentTarget.dataset.claim); claimQuest(q); screens.quests(); });
   };
 
-  // ---------- Krajina duše (mapa světa) ----------
-  const SPOTS = { 1: [1, 1, "house"], 2: [5, 2, "arch"], 3: [2, 4, "cave"], 4: [6, 5, "cave"], 5: [2, 7, "tower"], 6: [6, 8, "tower"], 7: [4, 10, "star"] };
-  function worldPath() {
-    const tiles = new Set(), ids = Object.keys(SPOTS).map(Number);
-    for (let i = 0; i < ids.length - 1; i++) {
-      let [x, y] = SPOTS[ids[i]], [tx, ty] = SPOTS[ids[i + 1]];
-      y += 1; ty = ty - 1 >= 0 ? ty : ty;
-      tiles.add(x + "," + y);
-      while (y < ty) { y++; tiles.add(x + "," + y); }
-      while (x !== tx) { x += Math.sign(tx - x); tiles.add(x + "," + y); }
-      while (y < ty + 1 && y < 10) { y++; if (!(x === tx && y === SPOTS[ids[i + 1]][1])) tiles.add(x + "," + y); }
+  // ---------- Krajina duše (mapa světa shora) ----------
+  // t strom, g tráva, p cesta, w voda, b most, m hora, s sníh, q vyšlapaný sníh; písmena = místa
+  const WORLD = [
+    "ttgggggtt",
+    "tIpppppHt",
+    "tgpggggpt",
+    "ttptttgpg",
+    "tOpgggppC",
+    "wwbwwwwbw",
+    "ggpggggpg",
+    "mMppppppg",
+    "mmmmqmTmm",
+    "msssqsssm",
+    "mmmmPmmmm"
+  ];
+  const SPOTS = { 1: [1, 1, "house"], 2: [7, 1, "hall"], 3: [1, 4, "oldhouse"], 4: [1, 7, "cave"], 5: [8, 4, "tent"], 6: [6, 8, "tower"], 7: [4, 10, "peak"] };
+  const tileAt = (x, y) => { const c = WORLD[y][x]; return { I: "g", H: "g", O: "g", C: "g", M: "g", T: "s", P: "s" }[c] || c; };
+  let worldBg = null;
+  function paintWorld() {
+    const T = 16, c = document.createElement("canvas"); c.width = 144; c.height = 176;
+    const b = c.getContext("2d"); let seed = 11;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    const px = (x, y, col) => { b.fillStyle = col; b.fillRect(x, y, 1, 1); };
+    for (let y = 0; y < 11; y++) for (let x = 0; x < 9; x++) {
+      const t = tileAt(x, y), X = x * T, Y = y * T, cold = Math.max(0, y - 5) / 5;
+      const grass = () => {
+        b.fillStyle = cold > 0.3 ? "#5a9a6a" : "#4a9a42"; b.fillRect(X, Y, T, T);
+        for (let i = 0; i < 14; i++) px(X + Math.floor(rnd() * 16), Y + Math.floor(rnd() * 16), rnd() < 0.5 ? "#3a7a34" : "#62b452");
+        if (rnd() < 0.25) { px(X + 4 + Math.floor(rnd() * 8), Y + 4 + Math.floor(rnd() * 8), rnd() < 0.5 ? "#ffe892" : "#ff9ab0"); }
+        for (let i = 0; i < cold * 20; i++) px(X + Math.floor(rnd() * 16), Y + Math.floor(rnd() * 16), "#eef4ff");
+      };
+      if (t === "g") grass();
+      else if (t === "t") {
+        grass();
+        b.fillStyle = "#5a3a20"; b.fillRect(X + 7, Y + 10, 3, 5);
+        b.fillStyle = "#1e5a28"; b.beginPath(); b.arc(X + 8, Y + 7, 7, 0, 7); b.fill();
+        b.fillStyle = "#2f7a38"; b.beginPath(); b.arc(X + 7, Y + 6, 5, 0, 7); b.fill();
+        b.fillStyle = "#4a9a4a"; b.fillRect(X + 4, Y + 3, 3, 2); b.fillRect(X + 9, Y + 5, 2, 1);
+        b.fillStyle = "#0e2a14"; b.fillRect(X + 2, Y + 12, 12, 1);
+      } else if (t === "p") {
+        grass();
+        b.fillStyle = "#b8925a"; b.fillRect(X + 2, Y, 12, T);
+        const n = (dx, dy) => { const yy = y + dy, xx = x + dx; return yy >= 0 && yy < 11 && xx >= 0 && xx < 9 && "pbqIHOCMTP".includes(WORLD[yy][xx]); };
+        if (n(-1, 0)) b.fillRect(X, Y + 2, 3, 12);
+        if (n(1, 0)) b.fillRect(X + 13, Y + 2, 3, 12);
+        b.fillRect(X, Y + 2, T, 12);
+        if (!n(0, -1)) b.fillRect(X + 2, Y, 12, 0); 
+        for (let i = 0; i < 6; i++) px(X + 2 + Math.floor(rnd() * 12), Y + 2 + Math.floor(rnd() * 12), rnd() < 0.5 ? "#9a7440" : "#d4b07a");
+      } else if (t === "w" || t === "b") {
+        b.fillStyle = "#2a5fc0"; b.fillRect(X, Y, T, T);
+        b.fillStyle = "#1e4a9a"; b.fillRect(X, Y + T - 2, T, 2);
+        b.fillStyle = "#3f78d8"; b.fillRect(X, Y, T, 2);
+        if (t === "b") {
+          b.fillStyle = "#7a4e28"; b.fillRect(X + 1, Y, 14, T);
+          b.fillStyle = "#9a6a38"; for (let i = 0; i < 16; i += 3) b.fillRect(X + 1, Y + i, 14, 2);
+          b.fillStyle = "#3a2410"; b.fillRect(X, Y, 2, T); b.fillRect(X + 14, Y, 2, T);
+        }
+      } else if (t === "m") {
+        b.fillStyle = "#c8d4e6"; b.fillRect(X, Y, T, T);
+        b.fillStyle = "#6a6a7a"; b.beginPath(); b.moveTo(X - 2, Y + 16); b.lineTo(X + 8, Y + 1); b.lineTo(X + 18, Y + 16); b.fill();
+        b.fillStyle = "#8a8a9e"; b.beginPath(); b.moveTo(X + 8, Y + 1); b.lineTo(X + 18, Y + 16); b.lineTo(X + 10, Y + 16); b.fill();
+        b.fillStyle = "#f4f8ff"; b.beginPath(); b.moveTo(X + 4, Y + 7); b.lineTo(X + 8, Y + 1); b.lineTo(X + 12, Y + 7); b.lineTo(X + 10, Y + 6); b.lineTo(X + 8, Y + 8); b.lineTo(X + 6, Y + 6); b.fill();
+      } else if (t === "s" || t === "q") {
+        b.fillStyle = t === "q" ? "#c6d2e8" : "#e4ecf8"; b.fillRect(X, Y, T, T);
+        for (let i = 0; i < 8; i++) px(X + Math.floor(rnd() * 16), Y + Math.floor(rnd() * 16), rnd() < 0.5 ? "#b8c6e0" : "#ffffff");
+        if (t === "q") for (let i = 2; i < 16; i += 5) { px(X + 6, Y + i, "#a8b6d0"); px(X + 9, Y + i + 2, "#a8b6d0"); }
+      }
     }
-    return tiles;
+    return c;
+  }
+  function worldStart(view) {
+    const [x, y] = SPOTS[view];
+    const free = (a, c) => a >= 0 && c >= 0 && a < 9 && c < 11 && !"twm".includes(tileAt(a, c)) && !Object.values(SPOTS).some(s => s[0] === a && s[1] === c);
+    return [[x, y + 1], [x + 1, y], [x - 1, y], [x, y - 1]].find(([a, c]) => free(a, c)) || [4, 6];
   }
   screens.world = () => {
-    const path = worldPath();
-    const stars = Array.from({ length: 24 }, () => [Math.random() * 144, Math.random() * 60, Math.random() * 6]);
+    worldBg = worldBg || paintWorld();
+    const flakes = Array.from({ length: 40 }, () => [Math.random() * 144, Math.random() * 176, 0.5 + Math.random()]);
     const objects = D.layers.map(L => {
       const [x, y, spr] = SPOTS[L.id];
       const open = !!R[L.id] && L.id <= S.story.layer;
@@ -522,30 +585,86 @@
         en: L.name, cs: L.sub, line: L.desc };
     });
     const view = S.story.view || 1;
-    const [sx, sy] = SPOTS[view];
-    const world = { title: "Krajina duše", start: [sx, Math.min(10, sy + 1)], minY: 0, noShadows: true, objects,
-      drawBg(b, now, T) {
-        const g = b.createLinearGradient(0, 0, 0, 176); g.addColorStop(0, "#34406a"); g.addColorStop(0.5, "#241a46"); g.addColorStop(1, "#0d0820");
-        b.fillStyle = g; b.fillRect(0, 0, 144, 176);
-        stars.forEach(([x, y, ph]) => { b.fillStyle = Math.sin(now / 500 + ph) > 0.3 ? "#fff6dd" : "#8a80b0"; b.fillRect(Math.round(x), Math.round(y), 1, 1); });
-        path.forEach(k => { const [x, y] = k.split(",").map(Number); b.fillStyle = "#6a5a8a66"; b.fillRect(x * T + 2, y * T + 2, T - 4, T - 4); b.fillStyle = "#f2c46d33"; b.fillRect(x * T + 7, y * T + 7, 2, 2); });
+    let dragonT = performance.now() + 2500;
+    const world = { title: "Krajina duše", start: worldStart(view), startDir: "down", minY: 0, noShadows: true, objects, vignette: "#00000060",
+      blocked: (x, y) => "twm".includes(tileAt(x, y)),
+      drawBg(b, now) {
+        b.drawImage(worldBg, 0, 0);
+        b.fillStyle = "#8fb8ff";
+        for (let y = 0; y < 11; y++) for (let x = 0; x < 9; x++) if (WORLD[y][x] === "w") {
+          for (let i = 0; i < 2; i++) { const ox = (Math.floor(now / 90) + i * 7 + x * 5) % 16; b.fillRect(x * 16 + ox, y * 16 + 5 + i * 6, 3, 1); }
+        }
+      },
+      drawFg(b, now) {
+        flakes.forEach(f => {
+          f[1] += f[2] * 0.35; f[0] += Math.sin(now / 900 + f[1] / 20) * 0.15;
+          if (f[1] > 176) { f[1] = -2; f[0] = Math.random() * 144; }
+          const dens = f[1] / 176;
+          if (Math.random() < 0.15 + dens) { b.fillStyle = "#ffffff"; b.fillRect(Math.round(f[0]), Math.round(f[1]), 1, 1); }
+        });
+        const k = (now - dragonT) / 6000;
+        if (k > 0 && k < 1) {
+          const dx = 170 - k * 210, dy = 70 + Math.sin(k * 6) * 8;
+          b.fillStyle = "#00000040"; b.beginPath(); b.ellipse(dx + 4, dy + 26, 10, 4, 0, 0, 7); b.fill();
+          b.save(); b.translate(dx, dy); b.rotate(-Math.PI / 2); b.drawImage(window.spriteCanvas("dragon"), -12, -12, 24, 24); b.restore();
+        } else if (k >= 1) dragonT = now + 15000 + Math.random() * 10000;
       } };
     h(`<section class="screen game">
-      <div class="room-head">${back("game", "Zpět")}<b>Krajina duše</b><span></span></div>
-      <p class="soft small center">Čím níž, tím hlouběji do duše. Klepni na místo a dojdi tam.</p>
+      <div class="room-head">${back("game", "Zpět")}<b>Údolí duše</b><span></span></div>
+      <p class="soft small center">Nahoře je Útočiště, dole Ledový vrch s drakem. Čím níž, tím hlouběji do duše a tím víc angličtiny.</p>
       <div class="room-wrap"><canvas id="roomCanvas" aria-label="Mapa světa"></canvas></div>
-      <div id="panel" class="obj-panel"><p class="soft">Světlá místa jsou otevřená. Ztmavlá místa se odkryjí, až projdeš hlouběji.</p></div>
+      <div id="panel" class="obj-panel"><p class="soft">Klepni na místo a dojdi tam. Zatím jsou otevřená místa v Útočišti, další cesty se otevírají s příběhem.</p></div>
     </section>`);
     bindBack();
     game = window.createRoom($app.querySelector("#roomCanvas"), world, {
       isNew: () => false, shadows: () => [], highlight: () => ({ obj: "loc" + S.story.layer }), doorOpen: () => false,
       onShadow: () => {},
       onObject: (o) => {
-        const p = document.getElementById("panel"), open = !o.dim;
-        p.innerHTML = `<div class="obj-title"><b>${o.layer}. ${esc(o.en)}</b></div><p class="soft small">${esc(o.cs)} · ${esc(o.line)}</p>
-          ${open ? `<button class="primary" id="enter">Vstoupit: ${esc(R[o.layer].title)}</button>` : `<p class="small lock">${R[o.layer] ? "🔒 Otevře se, až projdeš dveřmi předchozí vrstvy." : "🌫️ Tahle část duše se teprve píše."}</p>`}`;
+        const p = document.getElementById("panel"), open = !!R[o.layer] && o.layer <= S.story.layer;
+        const n = (D.notices || []).find(x => x.layer === o.layer);
+        p.innerHTML = `<div class="obj-title"><b>${esc(o.en)}</b></div><p class="soft small">${esc(o.cs)}</p><p>${esc(o.line)}</p>
+          ${n ? `<p class="small">📜 Na vývěsce: <i>${esc(n.title)}</i></p>` : ""}
+          ${open ? `<button class="primary" id="enter">Vstoupit</button>` : `<p class="small lock">${R[o.layer] ? "🔒 Otevře se, až projdeš dveřmi předchozího místa." : "🌫️ Cesta sem se teprve otevírá (další verze)."}</p>`}`;
         on("#enter", "click", () => enterRoom(o.layer), p);
       }
+    });
+  };
+
+  // ---------- Vývěska (hlavní příběh) ----------
+  function noticeDone(n) { return !!S.story.passed[n.layer]; }
+  function noticeTiers() {
+    const N = D.notices || [], done = (t) => N.filter(n => n.tier === t && noticeDone(n)).length;
+    return { 1: true, 2: done(1) >= 2, 3: done(2) >= 2 };
+  }
+  screens.board = () => {
+    S.story.seen.board = 1; S.story.notices = S.story.notices || {}; save();
+    const tiers = noticeTiers(), tilt = ["-1.2deg", "0.8deg", "-0.4deg", "1.1deg", "-0.9deg", "0.5deg"];
+    const shown = (D.notices || []).filter(n => tiers[n.tier]);
+    h(`<section class="screen">${back("game", "Zpět do radnice")}<h1>Vývěska</h1>
+      <p class="soft">Prosby lidí z Útočiště. Přečti si je anglicky, překlad je pod nimi.</p>
+      <div class="notices">${shown.map((n, i) => {
+        const done = noticeDone(n), claimed = S.story.notices[n.id], built = !!R[n.layer];
+        return `<div class="notice ${claimed ? "done" : ""}" style="--tilt:${tilt[i % tilt.length]}">
+          <h3>${esc(n.title)}</h3>
+          <div class="n-en">${esc(n.en)} ${speakBtn(n.en, true)}</div>
+          <div class="n-cs">${esc(n.cs)}</div>
+          <div class="n-foot"><span>Odměna: ${esc(n.reward)}</span>
+            ${claimed ? `<span class="stamp">✓ Splněno</span>` : done ? `<button class="primary" data-claim="${n.id}">Vyzvednout odměnu</button>`
+              : built ? `<span>📍 ${esc(layerById(n.layer).name)}</span>` : `<span>🌫️ Cesta se teprve otevírá</span>`}</div>
+        </div>`;
+      }).join("")}</div>
+      ${!tiers[3] ? `<p class="soft small center">Další prosby se objeví, až splníš dvě z těchto.</p>` : ""}
+      <button class="ghost" id="toWorld">🗺️ Údolí duše</button>
+    </section>`);
+    bindBack(); bindSpeak($app);
+    on("#toWorld", "click", () => go("world"));
+    on("[data-claim]", "click", e => {
+      const n = D.notices.find(x => x.id === e.currentTarget.dataset.claim);
+      S.story.notices[n.id] = 1; save();
+      const xp = parseInt((n.reward.match(/\+(\d+)/) || [0, 0])[1], 10);
+      if (n.reward.includes("🍵")) giveItem("tea");
+      if (xp) addXp(xp, n.title);
+      buzz("win"); screens.board();
     });
   };
 
@@ -773,8 +892,16 @@
     cv.width = 144 * 3; cv.height = 72 * 3;
     const ctx = cv.getContext("2d"); ctx.imageSmoothingEnabled = false;
     const n = battle.foes.length;
-    battle.foes.forEach((f, i) => { f.x = n === 1 ? 88 : 56 + i * (76 / Math.max(1, n - 1)); });
-    const PL = sprImg("player");
+    battle.foes.forEach((f, i) => { f.x = n === 1 ? 48 : 22 + i * (56 / Math.max(1, n - 1)); f.base = 50 + (n > 1 && i % 2 ? 4 : 0); });
+    const PL = sprImg("playerS");
+    // pozadí boje podle místa (zeď a podlaha místnosti)
+    const room = R[S.story.view] || R[1];
+    const bg = document.createElement("canvas"); bg.width = 144; bg.height = 72;
+    { const g = bg.getContext("2d");
+      window.paintWall(g, room.wall, 0, 0, 144, 30, 5);
+      window.paintFloor(g, room.floor, room.floorStyle || "wood", 0, 30, 144, 42, 9);
+      const sh = g.createLinearGradient(0, 30, 0, 40); sh.addColorStop(0, "#00000080"); sh.addColorStop(1, "#00000000"); g.fillStyle = sh; g.fillRect(0, 30, 144, 10);
+      const vg = g.createRadialGradient(72, 40, 20, 72, 40, 90); vg.addColorStop(0, "#00000000"); vg.addColorStop(1, cfg.boss ? "#3a0010d0" : "#000000a0"); g.fillStyle = vg; g.fillRect(0, 0, 144, 72); }
     const tfill = $app.querySelector("#tfill");
     function draw(now) {
       if (!battle || !cv.isConnected) return;
@@ -786,28 +913,29 @@
       }
       if (!battle) return;
       ctx.setTransform(3, 0, 0, 3, B.shake > now ? (Math.random() - 0.5) * 6 : 0, 0);
-      const g = ctx.createLinearGradient(0, 0, 0, 72);
-      g.addColorStop(0, B.boss ? "#120a1e" : "#1a1235"); g.addColorStop(1, B.boss ? "#3a1a2a" : "#3a2a5a");
-      ctx.fillStyle = g; ctx.fillRect(-4, 0, 152, 72);
-      ctx.fillStyle = "#00000040"; ctx.fillRect(-4, 48, 152, 24);
+      ctx.fillStyle = "#000"; ctx.fillRect(-4, 0, 152, 72);
+      ctx.drawImage(bg, 0, 0);
       B.foes.forEach((f, i) => {
         if (f.state === "gone") return;
         const m = monster(f.type), img = sprImg(m.spr, m.tint);
         const bob = Math.sin(now / 300 + i) * 1.5;
         ctx.globalAlpha = f.state === "alive" ? 1 : Math.max(0, 1 - (now - f.t) / 600);
         if (f.state !== "alive" && ctx.globalAlpha <= 0) { f.state = "gone"; ctx.globalAlpha = 1; return; }
-        ctx.fillStyle = "#00000055"; ctx.beginPath(); ctx.ellipse(f.x, 46, 9, 3, 0, 0, 7); ctx.fill();
-        const scale = (m.boss ? 2.4 : 1.4) * (i === B.cur && f.state === "alive" ? 1.15 : 1);
+        const base = f.base || 50;
+        ctx.fillStyle = "#00000066"; ctx.beginPath(); ctx.ellipse(f.x, base, m.boss ? 16 : 9, 3, 0, 0, 7); ctx.fill();
+        const scale = (m.boss ? 2.6 : 1.5) * (i === B.cur && f.state === "alive" ? 1.12 : 1);
         const w = 16 * scale;
-        ctx.drawImage(img, f.x - w / 2, 46 - w + bob, w, w);
-        if (f.hit > now) { ctx.globalCompositeOperation = "lighter"; ctx.drawImage(img, f.x - w / 2, 46 - w + bob, w, w); ctx.globalCompositeOperation = "source-over"; }
+        ctx.drawImage(img, f.x - w / 2, base - w + bob, w, w);
+        if (f.hit > now) { ctx.globalCompositeOperation = "lighter"; ctx.drawImage(img, f.x - w / 2, base - w + bob, w, w); ctx.globalCompositeOperation = "source-over"; }
         ctx.globalAlpha = 1;
         if (f.state === "alive") {
-          if (f.max > 1) for (let j = 0; j < f.max; j++) { ctx.fillStyle = j < f.hp ? "#f08a8a" : "#00000080"; ctx.fillRect(f.x - f.max * 2 + j * 4, 50, 3, 2); }
-          if (i === B.cur) { const ay = Math.max(1, 46 - w - 6) + Math.sin(now / 200) * 1.5; ctx.fillStyle = "#f2c46d"; ctx.fillRect(f.x - 3, ay, 6, 2); ctx.fillRect(f.x - 1, ay + 2, 2, 2); }
+          if (f.max > 1) for (let j = 0; j < f.max; j++) { ctx.fillStyle = "#000"; ctx.fillRect(f.x - f.max * 2 + j * 4 - 1, base + 3, 5, 4); ctx.fillStyle = j < f.hp ? "#ff7a7a" : "#40304a"; ctx.fillRect(f.x - f.max * 2 + j * 4, base + 4, 3, 2); }
+          if (i === B.cur) { const ay = Math.max(1, base - w - 6) + Math.sin(now / 200) * 1.5; ctx.fillStyle = "#000"; ctx.fillRect(f.x - 4, ay - 1, 8, 4); ctx.fillStyle = "#ffd75e"; ctx.fillRect(f.x - 3, ay, 6, 2); ctx.fillRect(f.x - 1, ay + 2, 2, 2); }
         }
       });
-      ctx.drawImage(PL, 8, 46, 20, 20);
+      ctx.fillStyle = "#00000066"; ctx.beginPath(); ctx.ellipse(122, 57, 7, 2.5, 0, 0, 7); ctx.fill();
+      const lunge = B.lunge > now ? -6 : 0;
+      ctx.save(); ctx.translate(133 + lunge, 0); ctx.scale(-1, 1); ctx.drawImage(PL, 0, 36 + (Math.floor(now / 500) % 2), 22, 22); ctx.restore();
       for (let i = B.fx.length - 1; i >= 0; i--) {
         const p = B.fx[i], k = (now - p.t) / 700;
         if (k < 0) continue;
@@ -965,7 +1093,7 @@
     if (ok) {
       B.streak++; B.best = Math.max(B.best, B.streak);
       const crit = B.streak >= 3 && res === "ok";
-      f.hp = Math.max(0, f.hp - (crit ? 2 : 1)); f.hit = now + 150;
+      f.hp = Math.max(0, f.hp - (crit ? 2 : 1)); f.hit = now + 150; B.lunge = now + 200;
       gradeOnce(f.wid, B.missed[f.wid] ? 1 : 3);
       B.xp += 3 + (crit ? 2 : 0);
       B.fx.push({ x: f.x, y: 26, t: now, c: "#f2c46d", txt: crit ? "KRIT!" : "-1" });
@@ -989,7 +1117,7 @@
       const dmg = res === "timeout" ? (m.tdmg || m.dmg) : m.dmg;
       B.hearts -= dmg; B.shake = now + 350;
       B.missed[f.wid] = 1; gradeOnce(f.wid, 1);
-      B.fx.push({ x: 18, y: 52, t: now, c: "#f08a8a", txt: dmg > 1 ? "-❤❤" : "-❤" });
+      B.fx.push({ x: 118, y: 46, t: now, c: "#f08a8a", txt: dmg > 1 ? "-❤❤" : "-❤" });
       buzz("bad");
       msg = res === "timeout" ? `Čas vypršel. ${m.cs} útočí!` : `${m.cs} tě zasáhl.`;
       if (given && q.mode !== "build" && q.mode !== "anagram") msg += ` Napsal jsi: „${esc(given)}“.`;
@@ -1099,6 +1227,7 @@
       <div class="panel"><b>Úroveň ${lv.lvl} · ${lv.title}</b><span class="soft">${S.xp} XP</span></div>
       <div class="list">
         <button class="list-item" data-go="world"><b>🗺️ Krajina duše</b><small>Mapa světa, chůze mezi místy</small></button>
+        ${S.story.layer >= 2 ? `<button class="list-item" data-go="board"><b>📜 Vývěska</b><small>Hlavní příběh: prosby lidí z Útočiště</small></button>` : ""}
         <button class="list-item" data-go="quests"><b>❗ Úkoly</b><small>${activeQuests().length} rozpracovaných</small></button>
         <button class="list-item" data-go="bag"><b>🎒 Batoh</b><small>Předměty a relikvie</small></button>
         <button class="list-item" data-go="bestiary"><b>👹 Bestiář</b><small>Příšery duše a jak je porazit</small></button>
