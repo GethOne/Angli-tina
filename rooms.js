@@ -12,7 +12,8 @@
 
   window.ROOMS = {
     1: {
-      title: "Pokoj masek", start: [4, 9], stages: [0, 1, 2], lessons: "1–2, 59–60, 65–66",
+      title: "Pokoj masek", start: [4, 9], stages: [0, 1, 2], lessons: "1–2, 59–60, 65–66", chestAt: [7, 9],
+      relic: { id: "mask", en: "the cracked mask", cs: "prasklá maska", icon: "🎭", lore: ["Behind every mask there is a face.", "Behind every face there is a feeling."], loreCs: ["Za každou maskou je tvář.", "Za každou tváří je pocit."] },
       wall: ["#3a2a4a", "#46335a"], floor: ["#5a4560", "#523e58"],
       riddleGiver: "mirror",
       objects: [
@@ -57,7 +58,8 @@
       next: 2
     },
     2: {
-      title: "Vstupní hala", start: [4, 9], stages: [3, 4], lessons: "3–8, 37, 44–45",
+      title: "Vstupní hala", start: [4, 9], stages: [3, 4], lessons: "3–8, 37, 44–45", chestAt: [8, 10],
+      relic: { id: "notebook", en: "the old notebook", cs: "starý zápisník", icon: "📓", lore: ["The first question is: How are you?", "The second question is: How are you, really?"], loreCs: ["První otázka zní: Jak se máš?", "Druhá otázka zní: Jak se máš doopravdy?"] },
       wall: ["#2b2350", "#352c63"], floor: ["#4a3a6a", "#433562"],
       riddleGiver: "mentor",
       objects: [
@@ -274,7 +276,7 @@
       }
       const blink = Math.floor(now / 400) % 2;
       room.objects.forEach(o => {
-        if (!o.words.some(opts.isNew)) return;
+        if (!o.glint && !o.words.some(opts.isNew)) return;
         const sx = o.x * T + 12, sy = o.y * T + (blink ? 1 : 2);
         b.fillStyle = "#fff6dd"; b.fillRect(sx, sy, 2, 2);
         b.fillStyle = "#f2c46d"; b.fillRect(sx - 1, sy, 1, 1); b.fillRect(sx + 2, sy, 1, 1);

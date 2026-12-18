@@ -10,6 +10,42 @@ window.PALETTE = {
 };
 
 window.SPRITES = {
+  chest: [
+    "................",
+    "................",
+    "................",
+    "...kkkkkkkkkk...",
+    "..kwwwwwwwwwwk..",
+    "..kwWWWWWWWWwk..",
+    "..kwwwwwwwwwwk..",
+    "..kkkkkyykkkkk..",
+    "..kwwwwyywwwwk..",
+    "..kwwwwkkwwwwk..",
+    "..kwWwwwwwwWwk..",
+    "..kwwwwwwwwwwk..",
+    "..kWWWWWWWWWWk..",
+    "..kkkkkkkkkkkk..",
+    "................",
+    "................"
+  ],
+  chestOpen: [
+    "................",
+    "..kkkkkkkkkkkk..",
+    "..kWWWWWWWWWWk..",
+    "..kwwwwwwwwwwk..",
+    "..kkkkkkkkkkkk..",
+    "..kFyFyFyFyFyk..",
+    "..kyFyFyFyFyFk..",
+    "..kkkkkkkkkkkk..",
+    "..kwwwwyywwwwk..",
+    "..kwwwwkkwwwwk..",
+    "..kwWwwwwwwWwk..",
+    "..kwwwwwwwwwwk..",
+    "..kWWWWWWWWWWk..",
+    "..kkkkkkkkkkkk..",
+    "................",
+    "................"
+  ],
   shadow: [
     "................",
     "......kkkk......",
