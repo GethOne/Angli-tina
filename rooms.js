@@ -140,9 +140,9 @@
     const fading = [];
     const shadowAt = (x, y) => Object.keys(shadowPos).find(id => shadowPos[id].x === x && shadowPos[id].y === y);
     const blockedByObj = (x, y) => room.objects.some(o => o.x === x && o.y === y && o.block !== false);
-    const walkable = (x, y) => x >= 0 && y >= 2 && x < COLS && y < ROWS && !blockedByObj(x, y) && !shadowAt(x, y);
+    const walkable = (x, y) => x >= 0 && y >= (room.minY == null ? 2 : room.minY) && x < COLS && y < ROWS && !blockedByObj(x, y) && !shadowAt(x, y);
 
-    const p = { x: room.start[0], y: room.start[1], fx: room.start[0], fy: room.start[1], path: [], target: null, flip: false };
+    const p = { x: room.start[0], y: room.start[1], fx: room.start[0], fy: room.start[1],  path: [], target: null, flip: false };
     let marker = null, raf = 0, alive = true;
 
     function syncShadows() {
@@ -151,6 +151,7 @@
       want.forEach(id => {
         if (shadowPos[id]) return;
         const free = [];
+        if (room.noShadows) return;
         for (let y = 3; y < ROWS - 1; y++) for (let x = 0; x < COLS; x++) {
           if (blockedByObj(x, y) || shadowAt(x, y) || objAt(x, y) || Math.abs(x - p.x) + Math.abs(y - p.y) < 2) continue;
           free.push([x, y]);
@@ -231,6 +232,7 @@
     }
 
     function draw(now) {
+      if (room.drawBg) room.drawBg(b, now, T); else {
       b.fillStyle = room.wall[0]; b.fillRect(0, 0, W, T);
       b.fillStyle = room.wall[1]; b.fillRect(0, T, W, T);
       b.fillStyle = "#1a1530"; b.fillRect(0, 2 * T - 2, W, 2);
@@ -238,6 +240,7 @@
         b.fillStyle = room.floor[y % 2]; b.fillRect(0, y * T, W, T);
         b.fillStyle = "#00000022"; b.fillRect(0, y * T, W, 1);
         for (let x = (y % 2) * 2; x < COLS; x += 3) b.fillRect(x * T + 5, y * T, 1, T);
+      }
       }
       room.objects.filter(o => ["lamp", "candle", "fireplace"].includes(o.spr)).forEach(o => glow(o.x * T + 8, o.y * T + 6, "255,210,120", 40, 0.28));
       const door = room.objects.find(o => o.door);
@@ -263,7 +266,7 @@
           glow(s.x * T + 8, s.y * T + 8, "120,90,200", 14, 0.35);
           b.drawImage(sprite("shadow"), s.x * T, s.y * T - 3 + Math.round(Math.sin(now / 350 + s.x) * 1.5));
           b.globalAlpha = 1;
-        } else b.drawImage(sprite(it.o.spr), it.o.x * T, it.o.y * T);
+        } else { if (it.o.dim) b.globalAlpha = 0.35; b.drawImage(sprite(it.o.spr), it.o.x * T, it.o.y * T); b.globalAlpha = 1; }
       });
       for (let i = fading.length - 1; i >= 0; i--) {
         const f = fading[i], k = (now - f.t) / 700;

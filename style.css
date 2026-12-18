@@ -232,3 +232,9 @@ button:disabled { opacity: .45; cursor: default; }
 .lore p { margin: 6px 0; }
 .lore .en { font-size: 1.05rem; font-style: italic; }
 .sk-bar.items button { font-size: 1.05rem; }
+.qline { background: var(--bg2); border: 1px dashed var(--line); border-radius: 12px; padding: 8px 12px; text-align: left; font-size: .88rem; color: var(--soft); }
+.qline b { color: var(--text); }
+.quest-item .en { font-style: italic; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.quest-item.ready { border: 1px solid var(--gold); }
+.quest-item.done { opacity: .6; }
+#toast { pointer-events: none; }

@@ -1,5 +1,5 @@
 /* Offline: aplikace se uloží do telefonu. Při změně souborů zvyš VERSION. */
-const VERSION = "duse-v2.2.0";
+const VERSION = "duse-v2.3.0";
 const FILES = ["./", "index.html", "style.css", "app.js", "data.js", "fsrs.js", "sprites.js", "rooms.js", "manifest.webmanifest",
   "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png"];
 
