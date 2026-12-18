@@ -45,6 +45,40 @@
     g.fillStyle = "#2a2430"; g.beginPath(); g.ellipse(X + 8, Y + 8, 7, 3, 0, 0, 3.14, true); g.fill();
     if (Math.floor(now / 900) % 3 === 0) { g.fillStyle = "#ffd75e"; g.fillRect(X + 5, Y + 9, 1, 1); g.fillRect(X + 9, Y + 9, 1, 1); }
   }
+  function drawCrackedMirror(g, X, Y) {
+    g.fillStyle = "#2a1a0e"; g.fillRect(X + 3, Y + 1, 10, 14);
+    g.fillStyle = "#8a6a3a"; g.fillRect(X + 4, Y + 2, 8, 12);
+    g.fillStyle = "#6a7a9a"; g.fillRect(X + 5, Y + 3, 6, 10);
+    g.fillStyle = "#a8b8d8"; g.fillRect(X + 5, Y + 3, 2, 3);
+    g.fillStyle = "#e8f0ff"; g.fillRect(X + 8, Y + 4, 1, 3); g.fillRect(X + 7, Y + 7, 1, 2); g.fillRect(X + 9, Y + 7, 1, 3); g.fillRect(X + 6, Y + 9, 1, 2); g.fillRect(X + 8, Y + 10, 1, 2);
+  }
+  function drawCobweb(g, X, Y) {
+    g.fillStyle = "#c8c8d8";
+    for (let a = 0; a < 5; a++) { const ang = Math.PI / 2 + a / 4 * Math.PI / 2; for (let r = 0; r < 15; r++) g.fillRect(X + 15 + Math.round(Math.cos(ang) * r), Y + Math.round(Math.sin(ang) * r), 1, 1); }
+    for (let r = 4; r < 15; r += 4) for (let a = 0; a <= 12; a++) { const ang = Math.PI / 2 + a / 12 * Math.PI / 2; g.fillRect(X + 15 + Math.round(Math.cos(ang) * r), Y + Math.round(Math.sin(ang) * r), 1, 1); }
+    g.fillStyle = "#1a1020"; g.fillRect(X + 8, Y + 6, 3, 3); g.fillStyle = "#ff4a4a"; g.fillRect(X + 8, Y + 6, 1, 1); g.fillRect(X + 10, Y + 6, 1, 1);
+  }
+  function drawScratches(g, X, Y) {
+    g.fillStyle = "#d8c8a8";
+    const t = "WHY?"; window.ART.pixText(g, t, X + 1, Y + 3, "#e8dcc0"); window.ART.pixText(g, "BC", X + 4, Y + 9, "#c8b890");
+    g.fillRect(X + 2, Y + 15, 12, 1);
+  }
+  function drawChains(g, X, Y) {
+    for (let k = 0; k < 2; k++) { const x = X + 4 + k * 7; for (let y = 0; y < 14; y += 3) { g.fillStyle = "#3a3a44"; g.fillRect(x - 1, Y + y, 4, 3); g.fillStyle = "#9a9aa8"; g.fillRect(x, Y + y, 2, 2); } }
+    g.fillStyle = "#6a6a78"; g.fillRect(X + 2, Y + 13, 12, 2);
+  }
+  function drawCards(g, X, Y, now) {
+    g.fillStyle = "#00000045"; g.beginPath(); g.ellipse(X + 8, Y + 14, 7, 2.5, 0, 0, 7); g.fill();
+    g.fillStyle = "#3a2410"; g.fillRect(X + 2, Y + 4, 12, 11); g.fillStyle = "#8a5a30"; g.fillRect(X + 3, Y + 5, 10, 9); g.fillStyle = "#5a3418"; g.fillRect(X + 3, Y + 8, 10, 1); g.fillRect(X + 3, Y + 11, 10, 1);
+    const card = (x, y, c) => { g.fillStyle = "#140f22"; g.fillRect(x - 1, y - 1, 6, 8); g.fillStyle = c; g.fillRect(x, y, 4, 6); };
+    card(X + 3, Y + 1, "#efe4c8"); card(X + 8, Y + 2, "#c84a4a"); card(X + 6, Y - 1, "#5a7ad8");
+  }
+  function drawLetterGrid(g, X, Y, now) {
+    g.fillStyle = "#2a2430"; g.fillRect(X + 1, Y + 1, 14, 14);
+    g.fillStyle = "#c8b890";
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) if ((i * 7 + j * 3) % 5 !== 0) g.fillRect(X + 3 + i * 3, Y + 3 + j * 3, 2, 2);
+    if (Math.floor(now / 600) % 2) { g.fillStyle = "#ffd75e"; g.fillRect(X + 3, Y + 6, 8, 2); }
+  }
   function drawCounter(g, X, Y) {
     g.fillStyle = "#00000045"; g.fillRect(X + 2, Y + 14, 46, 3);
     g.fillStyle = "#2a1608"; g.fillRect(X, Y + 1, 48, 15);
@@ -104,7 +138,7 @@
 
   const MAPS = {
     town: {
-      id: "town", name: "Oakvale", sub: "Městečko u řeky", tiles: townTiles(), start: [11, 23], water: true, snow: true, seed: 3,
+      id: "town", name: "Oakvale", sub: "Městečko u řeky", safe: true, tiles: townTiles(), start: [11, 23], water: true, snow: true, seed: 3,
       buildings: [
         { x: 2, y: 1, w: 6, h: 5, roof: "red", sign: "INN", door: 2, lit: true },
         { x: 15, y: 1, w: 7, h: 5, roof: "blue", wall: "stone", sign: "GUILD", door: 3 },
@@ -136,8 +170,8 @@
       start: [5, 12],
       objects: [
         { id: "window", spr: "window", x: 2, y: 1, wall: true, en: "the window", cs: "okno", words: ["sad", "lonely", "sometimes"], line: "Za oknem padá sníh." },
-        { id: "fireplace", spr: "fireplace", x: 6, y: 1, wall: true, light: true, en: "the fireplace", cs: "krb", words: ["angry", "hurt", "stressed"], line: "Oheň praská jako vztek." },
-        { id: "mirror", spr: "mirror", x: 9, y: 1, wall: true, en: "the mirror", cs: "zrcadlo", words: ["body", "confused", "ashamed"], line: "Staré zrcadlo. Vidíš v něm unavenou tvář." },
+        { id: "fireplace", spr: "fireplace", x: 6, y: 1, wall: true, light: true, en: "the fireplace", cs: "krb", words: ["angry", "stressed"], line: "Oheň praská jako vztek." },
+        { id: "mirror", spr: "mirror", x: 9, y: 1, wall: true, en: "the mirror", cs: "zrcadlo", line: "Zrcadlo. Vidíš v něm unavenou tvář po dlouhé cestě." },
         { id: "stairs", x: 10, y: 2, w: 2, h: 2, draw: drawStairs, en: "the stairs", cs: "schody", say: [{ who: "mara", en: "Your room is upstairs. Sleep well!", cs: "Tvůj pokoj je nahoře. Dobře se vyspi!" }], line: "Schody nahoru k pokojům pro hosty." },
         { id: "plant", spr: "plant", x: 0, y: 2, en: "the plant", cs: "květina", words: ["calm", "breathe"], line: "Květina roste pomalu a klidně." },
         { id: "mara", x: 1, y: 4, npc: "mara", en: "Mara", cs: "Mara, hostinská", talk: "mara", line: "Hostinská utírá korbel." },
@@ -145,25 +179,17 @@
         { id: "elin", x: 7, y: 3, npc: "elin", en: "Elin", cs: "Elin, léčitelka", talk: "elin", line: "Léčitelka se hřeje u krbu." },
         { id: "bench", spr: "bench", x: 9, y: 5, en: "the bench", cs: "lavice", words: ["tired", "need", "want"], line: "Lavice u zdi. Pocestní tu odpočívají." },
         { id: "table", spr: "table", x: 5, y: 6, en: "the table", cs: "stůl", words: ["happy", "feel", "feeling"], line: "Stůl s korbely. Někdo se tu smál." },
-        { id: "candle", spr: "candle", x: 11, y: 7, light: true, en: "the candle", cs: "svíčka", words: ["safe", "always", "why", "because"], line: "Malé světlo v rohu." },
+        { id: "candle", spr: "candle", x: 11, y: 7, light: true, en: "the candle", cs: "svíčka", words: ["safe", "always"], line: "Malé světlo v rohu." },
         { id: "rug", x: 4, y: 8, w: 3, h: 2, under: true, block: false, draw: drawRug, en: "the rug", cs: "koberec", line: "Starý koberec s liškou." },
         { id: "barrel1", spr: "barrel", x: 0, y: 8, en: "a barrel", cs: "sud", line: "Sud piva." },
         { id: "barrel2", spr: "barrel", x: 0, y: 9, en: "a barrel", cs: "sud", line: "Sud vody." },
-        { id: "scroll1", spr: "scroll", x: 2, y: 11, under: true, block: false, text: "t1", en: "a letter", cs: "dopis", line: "Na zemi leží dopis." },
-        { id: "table2", spr: "table", x: 8, y: 10, en: "a table", cs: "stůl", line: "Prázdný stůl." },
-        { id: "trapdoor", spr: "trapdoor", x: 10, y: 11, under: true, block: false, en: "the trapdoor", cs: "padací dveře do sklepa", words: ["afraid", "worried", "never", "guilty"], cellar: true, line: "Ze sklepa je slyšet škrábání." },
+        { id: "scroll1", spr: "scroll", x: 2, y: 11, under: true, block: false, text: "s1", en: "a letter", cs: "dopis", line: "Na zemi leží dopis od Mary." },
+        { id: "table2", spr: "table", x: 8, y: 10, text: "t1", glint: true, en: "a book on the table", cs: "kniha na stole", line: "Kniha, kterou tu nechal pocestný léčitel." },
+        { id: "trapdoor", spr: "trapdoor", x: 10, y: 11, under: true, block: false, en: "the trapdoor", cs: "padací dveře do sklepa", cellar: true, line: "Ze sklepa je slyšet škrábání." },
         { id: "chest", spr: "chest", x: 11, y: 12, chest: true, en: "a chest", cs: "truhla", line: "Truhla pro hosty." }
       ],
       exits: [{ x: 5, y: 13, to: "town", tx: 4, ty: 6, dir: "down" }, { x: 6, y: 13, to: "town", tx: 4, ty: 6, dir: "down" }],
-      riddleGiver: "elin",
-      riddles: [
-        { en: "You sit here when you are tired.", cs: "Sedíš tady, když jsi unavený.", answer: "bench" },
-        { en: "It is hot. It is like anger.", cs: "Je horký. Je jako vztek.", answer: "fireplace" },
-        { en: "You look at your body and your face here.", cs: "Tady se díváš na své tělo a tvář.", answer: "mirror" },
-        { en: "Outside it is grey. Sometimes you feel sad and lonely here.", cs: "Venku je šedo. Tady se někdy cítíš smutně a osaměle.", answer: "window" },
-        { en: "A small light. With it you feel safe.", cs: "Malé světlo. S ním se cítíš v bezpečí.", answer: "candle" },
-        { en: "It is green and calm. It needs water.", cs: "Je zelená a klidná. Potřebuje vodu.", answer: "plant" }
-      ]
+      safe: true
     },
 
     cellar: {
@@ -182,21 +208,35 @@
         "=ddddddd=dddd=",
         "=============="
       ],
-      start: [2, 3],
+      start: [2, 3], mission: true, riddleGiver: "rats",
       objects: [
         { id: "ladder", x: 2, y: 2, draw: drawLadder, block: false, under: true, en: "the ladder", cs: "žebřík", door: { to: "inn", x: 10, y: 12, dir: "down" }, line: "Žebřík nahoru do hostince." },
+        { id: "grid", x: 1, y: 1, draw: drawLetterGrid, wall: true, puzzle: "words", en: "letters on the wall", cs: "písmena na zdi", line: "Na zdi je mřížka písmen. Jsou v ní schovaná slova." },
         { id: "torch1", x: 4, y: 1, draw: drawTorch, light: true, wall: true, en: "a torch", cs: "pochodeň", line: "Pochodeň slabě hoří." },
+        { id: "cmirror", x: 6, y: 1, draw: drawCrackedMirror, wall: true, en: "a broken mirror", cs: "rozbité zrcadlo", words: ["body", "confused", "ashamed"], line: "Rozbité zrcadlo. Tvoje tvář je v něm na kousky." },
+        { id: "cobweb", x: 9, y: 1, draw: drawCobweb, wall: true, en: "a cobweb", cs: "pavučina", words: ["afraid", "worried"], line: "Velká pavučina v rohu. Něco se v ní hýbe." },
         { id: "torch2", x: 10, y: 1, draw: drawTorch, light: true, wall: true, en: "a torch", cs: "pochodeň", line: "Pochodeň slabě hoří." },
+        { id: "message", x: 11, y: 1, draw: drawScratches, wall: true, en: "a message on the wall", cs: "vzkaz na zdi", words: ["why", "because"], line: "Někdo vyškrábal do zdi slova. Ptá se proč." },
+        { id: "cbar3", spr: "crate", x: 12, y: 2, en: "a crate", cs: "bedna", line: "Bedna plná slámy." },
+        { id: "cards", x: 10, y: 4, draw: drawCards, puzzle: "pairs", en: "rat cards", cs: "krysí karty", line: "Na sudu leží karty. Krysy s nimi hrají o slova." },
+        { id: "chains", x: 5, y: 5, draw: drawChains, wall: true, en: "old chains", cs: "staré řetězy", words: ["never", "guilty"], line: "Staré řetězy na zdi. Kdo tu byl zavřený?" },
+        { id: "page", spr: "scroll", x: 8, y: 7, under: true, block: false, text: "s2", en: "an old page", cs: "stará stránka", line: "Stará stránka z knihy. Je na ní drak." },
         { id: "torch3", x: 6, y: 8, draw: drawTorch, light: true, wall: true, en: "a torch", cs: "pochodeň", line: "Pochodeň slabě hoří." },
         { id: "cbar1", spr: "barrel", x: 1, y: 9, en: "a barrel", cs: "sud", line: "Prokousaný sud." },
-        { id: "cbar2", spr: "crate", x: 7, y: 9, en: "a crate", cs: "bedna", line: "Rozkousaná bedna s jablky." },
-        { id: "cbar3", spr: "crate", x: 12, y: 2, en: "a crate", cs: "bedna", line: "Bedna plná slámy." },
+        { id: "cbar2", spr: "crate", x: 7, y: 9, en: "a broken crate", cs: "rozbitá bedna", words: ["hurt"], line: "Rozbitá bedna. Krysy ji prokousaly." },
         { id: "hole", x: 12, y: 10, draw: drawHole, boss: 1, en: "a big hole", cs: "velká díra", line: "Z díry svítí dvě žluté oči." }
+      ],
+      riddles: [
+        { en: "You look at your body here. But it is broken.", cs: "Díváš se tady na své tělo. Ale je to rozbité.", answer: "cmirror" },
+        { en: "It is grey and thin. Spiders make it. Many people are afraid of it.", cs: "Je šedá a tenká. Dělají ji pavouci. Hodně lidí se jí bojí.", answer: "cobweb" },
+        { en: "Somebody asks here: Why? And somebody answers: Because...", cs: "Někdo se tady ptá: Proč? A někdo odpovídá: Protože...", answer: "message" },
+        { en: "It is broken. It is hurt, like a person.", cs: "Je rozbitá. Je zraněná, jako člověk.", answer: "cbar2" },
+        { en: "Heavy and cold. With them, a person is never free.", cs: "Těžké a studené. S nimi člověk nikdy není volný.", answer: "chains" }
       ]
     },
 
     guild: {
-      id: "guild", name: "Cech léčitelů", sub: "Síň, kde lidé mluví a léčitelé naslouchají", episode: 2, seed: 7, wallPal: ["#2f3466", "#5a6198", "#3a3a5a"],
+      id: "guild", name: "Cech léčitelů", sub: "Síň, kde lidé mluví a léčitelé naslouchají", episode: 2, mission: true, seed: 7, wallPal: ["#2f3466", "#5a6198", "#3a3a5a"],
       tiles: [
         "============",
         "============",
@@ -224,7 +264,9 @@
         { id: "desk", spr: "desk", x: 1, y: 8, en: "the desk", cs: "stůl", words: ["goal", "question", "problem"], line: "Zápisník s poznámkami ze sezení." },
         { id: "plant2", spr: "plant", x: 10, y: 7, en: "the plant", cs: "květina", words: ["change", "support", "notice"], line: "I květina potřebuje péči." },
         { id: "scroll2", spr: "scroll", x: 3, y: 8, under: true, block: false, text: "t2", en: "a scroll", cs: "svitek", line: "Svitek o bezpečném místě." },
-        { id: "scroll3", spr: "scroll", x: 8, y: 8, under: true, block: false, text: "t3", en: "a scroll", cs: "svitek", line: "Svitek o dospívající dívce." }
+        { id: "scroll3", spr: "scroll", x: 8, y: 8, under: true, block: false, text: "t3", en: "a scroll", cs: "svitek", line: "Svitek o dospívající dívce." },
+        { id: "gbook", spr: "scroll", x: 9, y: 6, under: true, block: false, text: "s3", en: "the guild book", cs: "kniha cechu", line: "Kronika Cechu léčitelů." },
+        { id: "gpuzzle", spr: "chest", x: 11, y: 9, puzzle: "words", en: "a puzzle box", cs: "skříňka s hádankou", line: "Skříňka s mřížkou písmen. Otevře se, když najdeš slova." }
       ],
       exits: [{ x: 5, y: 9, to: "town", tx: 18, ty: 6, dir: "down" }, { x: 6, y: 9, to: "town", tx: 18, ty: 6, dir: "down" }],
       riddleGiver: "elin2",
@@ -261,7 +303,7 @@
     return t.out();
   }
   MAPS.world = {
-    id: "world", name: "Kraj", sub: "Údolí pod Bílými horami", tiles: worldTiles(), start: [9, 6], water: true, seed: 12, edge: "F", bg: "#123a1c",
+    id: "world", name: "Kraj", sub: "Údolí pod Bílými horami", encounters: true, tiles: worldTiles(), start: [9, 6], water: true, seed: 12, edge: "F", bg: "#123a1c",
     objects: [
       { id: "wOak", x: 9, y: 5, draw: drawTown, en: "Oakvale", cs: "městečko Oakvale", door: { to: "town", x: 11, y: 23, dir: "up" }, line: "Městečko u řeky. Tady začíná tvůj příběh." },
       { id: "wMill", x: 3, y: 9, spr: "oldhouse", en: "the Old Mill", cs: "Starý mlýn", ep: 3, line: "Opuštěný mlýn v lese. V noci tam pláče dítě." },
@@ -282,20 +324,21 @@
       { who: "elin", en: "Hello. I am Elin. I am a healer.", cs: "Ahoj. Jsem Elin. Jsem léčitelka." },
       { who: "elin", en: "People here are afraid. A white dragon lives in the mountains.", cs: "Lidé tady mají strach. V horách žije bílý drak." },
       { who: "elin", en: "Words are magic here. Learn the words, and you can help people.", cs: "Slova jsou tady kouzla. Nauč se je a budeš moct lidem pomáhat." },
-      { who: "narrator", cs: "Klepni na věc s jiskrou ✦ a objevíš slova. Slova, která je potřeba zopakovat, ožijí jako příšery. Porazíš je tím, že slovo napíšeš." }
+      { who: "narrator", cs: "Klepni na věc s jiskrou ✦ a objevíš slova. Hostinec je bezpečné místo. Příšery ze slov, která je potřeba zopakovat, žijí v místech misí a přepadají pocestné na cestách." }
     ],
     riddleStart: [
-      { who: "elin", en: "Good! Now I have questions for you.", cs: "Dobře! Teď mám pro tebe otázky." },
-      { who: "narrator", cs: "Přečti hádanku a dojdi ke správné věci." }
+      { who: "narrator", cs: "Ve tmě někdo zašeptá anglicky. Krysy ti dávají hádanky." },
+      { who: "narrator", cs: "Přečti hádanku a dojdi ke správné věci ve sklepě." }
     ],
     cellarQuest: [
       { who: "narrator", cs: "Ze sklepa se ozve rána a pištění." },
       { who: "mara", en: "Help! There are rats in the cellar. Big rats! I am afraid.", cs: "Pomoc! Ve sklepě jsou krysy. Velké krysy! Bojím se." },
-      { who: "elin", en: "Go down. Use your words. I am with you.", cs: "Jdi dolů. Použij svá slova. Jsem s tebou." }
+      { who: "elin", en: "Go down. Use your words. I am with you.", cs: "Jdi dolů. Použij svá slova. Jsem s tebou." },
+      { who: "narrator", cs: "Nová mise: Krysy ve sklepě. Padací dveře jsou vpravo dole v hostinci." }
     ],
     cellarLocked: [
       { who: "mara", en: "No, no! The cellar is not safe. Stay here.", cs: "Ne, ne! Sklep není bezpečný. Zůstaň tady." },
-      { who: "narrator", cs: "Nejdřív objev všechna slova v hostinci a rozlušti tři hádanky Elin." }
+      { who: "narrator", cs: "Nejdřív objev aspoň 8 slov v hostinci." }
     ],
     guildIntro: [
       { who: "elin", en: "Welcome to the Guild of Healers. Here, people talk and we listen.", cs: "Vítej v Cechu léčitelů. Tady lidé mluví a my nasloucháme." },
@@ -387,15 +430,15 @@
         gone: [{ who: "elin", en: "The books are safe. Thank you.", cs: "Knihy jsou v bezpečí. Děkuju." }]
       }
     },
-    names: { mara: "Mara", elin: "Elin", guard: "Strážný", tom: "Tom", bren: "Bren", hilda: "Hilda", rat: "Krysí král", goblin: "Goblin", narrator: "" },
+    names: { rats: "Hlas ze tmy", mara: "Mara", elin: "Elin", guard: "Strážný", tom: "Tom", bren: "Bren", hilda: "Hilda", rat: "Krysí král", goblin: "Goblin", narrator: "" },
     faces: { mara: "mara", elin: "elin", guard: "guard", tom: "tom", bren: "oldman", hilda: "smith" }
   };
 
   // ---------- Epizody a strom dovedností ----------
   window.EPISODES = [
-    { n: 1, level: "A1.1", title: "Příjezd do Oakvale", map: "inn", wordsLayer: 1, badge: { id: "b1", name: "Odznak prvního slova", icon: "🪶" }, boss: "ratking",
+    { n: 1, level: "A1.1", title: "Příjezd do Oakvale", map: "inn", wordsLayer: 1, badge: { id: "b1", name: "Odznak prvního slova", icon: "🪶" }, boss: "ratking", texts: ["s1", "t1", "s2"],
       grammar: [{ name: "be: am / is / are", lessons: "1–2" }, { name: "my / your / his / her", lessons: "59–60" }, { name: "a / an, množné číslo", lessons: "65–66" }], text: "t1" },
-    { n: 2, level: "A1.2", title: "Cech léčitelů", map: "guild", wordsLayer: 2, badge: { id: "b2", name: "Odznak naslouchání", icon: "👂" }, boss: "goblin",
+    { n: 2, level: "A1.2", title: "Cech léčitelů", map: "guild", wordsLayer: 2, badge: { id: "b2", name: "Odznak naslouchání", icon: "👂" }, boss: "goblin", texts: ["s3", "t2", "t3"],
       grammar: [{ name: "přítomný čas prostý a průběhový", lessons: "3–8" }, { name: "there is / there are", lessons: "37" }, { name: "předložky místa", lessons: "44–45" }], text: "t2" },
     { n: 3, level: "A2.1", title: "Starý mlýn", wordsLayer: 3, badge: { id: "b3", name: "Odznak paměti", icon: "🕯️" }, grammar: [{ name: "have got", lessons: "9–10" }, { name: "was / were, minulý čas", lessons: "11–12" }] },
     { n: 4, level: "A2.2", title: "Tichý důl", wordsLayer: 4, badge: { id: "b4", name: "Odznak hojení", icon: "💗" }, grammar: [{ name: "nepravidelná slovesa", lessons: "13–14" }, { name: "předpřítomný čas", lessons: "15–18" }, { name: "can / could / must", lessons: "29–31" }] },
