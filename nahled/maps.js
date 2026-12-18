@@ -1,0 +1,418 @@
+/* Svět hry v3: městečko Oakvale, hostinec U Ospalé lišky, sklep, Cech léčitelů, mapa kraje.
+   Vlastní příběh ve stylu fantasy dobrodružství. */
+(function () {
+  "use strict";
+  const T = 16;
+  function grid(w, h, c) { return Array.from({ length: h }, () => Array(w).fill(c)); }
+  function tools(g) {
+    const H = g.length, W = g[0].length;
+    const set = (x, y, c) => { if (y >= 0 && y < H && x >= 0 && x < W) g[y][x] = c; };
+    const rect = (x, y, w, h, c) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) set(i, j, c); };
+    const blob = (cx, cy, r, c, keep) => { for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (i * i + j * j <= r * r + r * 0.5 && !(keep && keep.includes((g[cy + j] || [])[cx + i]))) set(cx + i, cy + j, c); };
+    return { set, rect, blob, out: () => g.map(r => r.join("")) };
+  }
+
+  // ---------- Kreslené předměty ----------
+  function drawFountain(g, X, Y, now) {
+    g.fillStyle = "#00000040"; g.beginPath(); g.ellipse(X + 16, Y + 28, 15, 4, 0, 0, 7); g.fill();
+    g.fillStyle = "#4a4652"; g.beginPath(); g.ellipse(X + 16, Y + 20, 15, 9, 0, 0, 7); g.fill();
+    g.fillStyle = "#b8b4c0"; g.beginPath(); g.ellipse(X + 16, Y + 19, 14, 8, 0, 0, 7); g.fill();
+    g.fillStyle = "#3a78d8"; g.beginPath(); g.ellipse(X + 16, Y + 19, 11, 5.5, 0, 0, 7); g.fill();
+    g.fillStyle = "#7fb2ff"; for (let i = 0; i < 4; i++) { const k = (now / 200 + i * 5) % 18; g.fillRect(X + 7 + k, Y + 17 + (i % 2) * 3, 3, 1); }
+    g.fillStyle = "#8a8696"; g.fillRect(X + 14, Y + 6, 4, 12); g.fillStyle = "#c8c4d0"; g.fillRect(X + 14, Y + 6, 1, 12);
+    g.fillStyle = "#b8b4c0"; g.fillRect(X + 11, Y + 5, 10, 3);
+    const j = Math.floor(now / 120) % 3; g.fillStyle = "#cfe4ff";
+    g.fillRect(X + 15, Y + 1 + j, 2, 4); g.fillRect(X + 12 - j, Y + 7 + j, 1, 2); g.fillRect(X + 19 + j, Y + 7 + j, 1, 2);
+  }
+  function drawTorch(g, X, Y, now) {
+    g.fillStyle = "#3a2410"; g.fillRect(X + 7, Y + 6, 2, 7);
+    const f = Math.floor(now / 110) % 3;
+    g.fillStyle = "#ff8a3d"; g.fillRect(X + 6, Y + 2 + (f === 1 ? 1 : 0), 4, 5);
+    g.fillStyle = "#ffd36b"; g.fillRect(X + 7, Y + 3 + (f === 2 ? 1 : 0), 2, 3);
+  }
+  function drawSign(g, X, Y) {
+    g.fillStyle = "#00000040"; g.beginPath(); g.ellipse(X + 8, Y + 14, 6, 2, 0, 0, 7); g.fill();
+    g.fillStyle = "#3a2410"; g.fillRect(X + 7, Y + 6, 2, 9);
+    g.fillStyle = "#3a2410"; g.fillRect(X + 1, Y + 1, 14, 8); g.fillStyle = "#c89a5a"; g.fillRect(X + 2, Y + 2, 12, 6);
+    g.fillStyle = "#6a4020"; g.fillRect(X + 4, Y + 4, 8, 1); g.fillRect(X + 4, Y + 6, 6, 1);
+  }
+  function drawLadder(g, X, Y) {
+    g.fillStyle = "#3a2410"; g.fillRect(X + 3, Y - 6, 2, 22); g.fillRect(X + 11, Y - 6, 2, 22);
+    g.fillStyle = "#9a6a38"; for (let i = -4; i < 16; i += 4) g.fillRect(X + 4, Y + i, 8, 2);
+  }
+  function drawHole(g, X, Y, now) {
+    g.fillStyle = "#0a0610"; g.beginPath(); g.ellipse(X + 8, Y + 10, 7, 5, 0, 0, 7); g.fill();
+    g.fillStyle = "#2a2430"; g.beginPath(); g.ellipse(X + 8, Y + 8, 7, 3, 0, 0, 3.14, true); g.fill();
+    if (Math.floor(now / 900) % 3 === 0) { g.fillStyle = "#ffd75e"; g.fillRect(X + 5, Y + 9, 1, 1); g.fillRect(X + 9, Y + 9, 1, 1); }
+  }
+  function drawCounter(g, X, Y) {
+    g.fillStyle = "#00000045"; g.fillRect(X + 2, Y + 14, 46, 3);
+    g.fillStyle = "#2a1608"; g.fillRect(X, Y + 1, 48, 15);
+    g.fillStyle = "#a8743e"; g.fillRect(X + 1, Y + 2, 46, 4); g.fillStyle = "#c8945a"; g.fillRect(X + 1, Y + 2, 46, 1);
+    g.fillStyle = "#6a4020"; g.fillRect(X + 1, Y + 6, 46, 9);
+    g.fillStyle = "#4e2e14"; for (let i = 4; i < 46; i += 9) g.fillRect(X + i, Y + 7, 6, 7);
+    g.fillStyle = "#7a4c26"; for (let i = 4; i < 46; i += 9) g.fillRect(X + i, Y + 7, 6, 1);
+    const mug = (x) => { g.fillStyle = "#2a1608"; g.fillRect(x - 1, Y - 3, 6, 6); g.fillStyle = "#d8c8a0"; g.fillRect(x, Y - 2, 4, 4); g.fillStyle = "#fff4d0"; g.fillRect(x, Y - 2, 4, 1); g.fillStyle = "#2a1608"; g.fillRect(x + 4, Y - 1, 2, 2); };
+    mug(X + 30); mug(X + 38);
+    g.fillStyle = "#3a5a8a"; g.fillRect(X + 8, Y - 4, 3, 6); g.fillStyle = "#8ab0e0"; g.fillRect(X + 8, Y - 4, 1, 5);
+  }
+  function drawStairs(g, X, Y) {
+    g.fillStyle = "#1a0e06"; g.fillRect(X, Y, 32, 32);
+    for (let i = 0; i < 6; i++) { const y = Y + i * 5; g.fillStyle = "#8a5a30"; g.fillRect(X + 2, y + 1, 28, 3); g.fillStyle = "#b07a44"; g.fillRect(X + 2, y + 1, 28, 1); g.fillStyle = "#3a2410"; g.fillRect(X + 2, y + 4, 28, 1); }
+    g.fillStyle = "#5a3418"; g.fillRect(X, Y, 2, 32); g.fillRect(X + 30, Y, 2, 32);
+    g.fillStyle = "#00000060"; g.fillRect(X + 2, Y, 28, 6);
+  }
+  function drawRug(g, X, Y) {
+    g.fillStyle = "#5a1a1a"; g.fillRect(X + 2, Y + 3, 44, 26);
+    g.fillStyle = "#9a3a2a"; g.fillRect(X + 4, Y + 5, 40, 22);
+    g.fillStyle = "#e0a848"; g.fillRect(X + 6, Y + 7, 36, 1); g.fillRect(X + 6, Y + 24, 36, 1); g.fillRect(X + 6, Y + 7, 1, 18); g.fillRect(X + 41, Y + 7, 1, 18);
+    // liška
+    g.fillStyle = "#e07a2a"; g.fillRect(X + 19, Y + 13, 10, 6); g.fillRect(X + 17, Y + 11, 3, 3); g.fillRect(X + 28, Y + 11, 3, 3);
+    g.fillStyle = "#fff0d8"; g.fillRect(X + 22, Y + 17, 4, 2);
+    g.fillStyle = "#1a0e06"; g.fillRect(X + 21, Y + 15, 1, 1); g.fillRect(X + 26, Y + 15, 1, 1);
+    g.fillStyle = "#c8a050"; for (let i = 4; i < 46; i += 3) { g.fillRect(X + i, Y + 1, 1, 2); g.fillRect(X + i, Y + 29, 1, 2); }
+  }
+  function drawTown(g, X, Y) {
+    const house = (x, y, roof) => { g.fillStyle = "#140f22"; g.fillRect(x - 1, y - 1, 9, 9); g.fillStyle = roof; g.fillRect(x, y, 7, 3); g.fillStyle = "#efe2c0"; g.fillRect(x, y + 3, 7, 4); g.fillStyle = "#6b4a2e"; g.fillRect(x + 3, y + 5, 2, 2); };
+    g.fillStyle = "#00000030"; g.fillRect(X + 1, Y + 13, 15, 3);
+    house(X + 1, Y + 1, "#b8432f"); house(X + 8, Y + 3, "#3a5aa8"); house(X + 3, Y + 8, "#8a5a3a");
+  }
+  function drawCaveMouth(g, X, Y) {
+    g.fillStyle = "#3a2a1a"; g.beginPath(); g.moveTo(X, Y + 16); g.lineTo(X + 8, Y + 1); g.lineTo(X + 16, Y + 16); g.fill();
+    g.fillStyle = "#a8783a"; g.beginPath(); g.moveTo(X + 1, Y + 16); g.lineTo(X + 8, Y + 2); g.lineTo(X + 15, Y + 16); g.fill();
+    g.fillStyle = "#0a0610"; g.beginPath(); g.ellipse(X + 8, Y + 14, 4, 4, 0, 3.14, 0); g.fill(); g.fillRect(X + 4, Y + 14, 8, 2);
+  }
+
+  // ---------- Oakvale (venku) ----------
+  function townTiles() {
+    const t = tools(grid(24, 26, "."));
+    for (let x = 0; x < 24; x++) { t.set(x, 0, x % 5 === 2 ? "P" : "T"); t.set(x, 25, x % 4 === 1 ? "P" : "T"); }
+    for (let y = 0; y < 26; y++) { t.set(0, y, y % 4 === 1 ? "P" : "T"); t.set(23, y, y % 4 === 3 ? "P" : "T"); }
+    t.rect(11, 0, 2, 7, "p");
+    t.rect(3, 7, 18, 5, "c"); t.set(4, 6, "c"); t.set(18, 6, "c");
+    t.rect(11, 12, 2, 8, "c");
+    t.rect(4, 17, 8, 1, "p"); t.rect(13, 17, 6, 1, "p");
+    t.rect(1, 20, 22, 2, "w"); t.rect(11, 20, 2, 2, "b");
+    t.rect(11, 22, 2, 4, "p");
+    [[2, 7], [21, 8], [1, 12], [9, 12], [14, 12], [21, 11], [6, 19], [17, 19], [3, 23], [19, 23], [8, 2], [13, 3], [9, 18], [20, 6]].forEach(([x, y]) => t.set(x, y, ","));
+    [[1, 6], [22, 6], [8, 12], [15, 12], [2, 18], [21, 18], [5, 23], [18, 23]].forEach(([x, y]) => t.set(x, y, "o"));
+    [[2, 11], [21, 12], [7, 23], [16, 23], [1, 19], [22, 19], [9, 3], [14, 4]].forEach(([x, y]) => t.set(x, y, "T"));
+    [[20, 23], [4, 24], [21, 3]].forEach(([x, y]) => t.set(x, y, "r"));
+    t.rect(8, 15, 2, 1, "f"); t.rect(13, 15, 2, 1, "f");
+    return t.out();
+  }
+
+  const MAPS = {
+    town: {
+      id: "town", name: "Oakvale", sub: "Městečko u řeky", tiles: townTiles(), start: [11, 23], water: true, snow: true, seed: 3,
+      buildings: [
+        { x: 2, y: 1, w: 6, h: 5, roof: "red", sign: "INN", door: 2, lit: true },
+        { x: 15, y: 1, w: 7, h: 5, roof: "blue", wall: "stone", sign: "GUILD", door: 3 },
+        { x: 3, y: 13, w: 5, h: 4, roof: "brown", door: 1 },
+        { x: 15, y: 13, w: 5, h: 4, roof: "red", wall: "stone", door: 3 }
+      ],
+      objects: [
+        { id: "innDoor", x: 4, y: 5, en: "the Sleepy Fox", cs: "hostinec U Ospalé lišky", door: { to: "inn", x: 5, y: 12, dir: "up" }, line: "Teplé světlo a vůně polévky." },
+        { id: "guildDoor", x: 18, y: 5, en: "the Guild of Healers", cs: "Cech léčitelů", door: { to: "guild", x: 5, y: 8, dir: "up", need: "b1" }, line: "Kamenný dům s modrou střechou." },
+        { id: "houseDoor", x: 4, y: 16, en: "a house", cs: "dům", locked: "Nobody is at home.", lockedCs: "Nikdo není doma.", line: "Zamčené dveře." },
+        { id: "smithDoor", x: 18, y: 16, en: "the smithy", cs: "kovárna", locked: "The smith is in the mountains.", lockedCs: "Kovář je v horách.", line: "Kovárna je zavřená." },
+        { id: "fountain", x: 11, y: 8, w: 2, h: 2, draw: drawFountain, en: "the fountain", cs: "kašna", words: [], line: "Voda v kašně je ledová. Kolem ní je jinovatka." },
+        { id: "board", x: 8, y: 6, spr: "board", board: true, en: "the notice board", cs: "vývěska", words: [], line: "Vývěska s prosbami o pomoc." },
+        { id: "sign", x: 13, y: 22, draw: drawSign, en: "a sign", cs: "ukazatel", say: [{ who: "narrator", en: "South: the King's Road. North: the forest.", cs: "Na jih: Královská cesta. Na sever: les." }], line: "Dřevěný ukazatel." },
+        { id: "guard", x: 12, y: 1, npc: "guard", en: "the guard", cs: "strážný", talk: "guard", line: "Strážný hlídá cestu do lesa." },
+        { id: "crates1", x: 11, y: 1, spr: "crate", en: "crates", cs: "bedny", line: "Bedny zatarasily cestu." },
+        { id: "tom", x: 7, y: 10, npc: "tom", en: "Tom", cs: "Tom, kluk z města", talk: "tom", line: "Kluk se dívá do kašny." },
+        { id: "bren", x: 16, y: 9, npc: "oldman", en: "old Bren", cs: "starý Bren", talk: "bren", line: "Starý muž se opírá o hůl." },
+        { id: "smith", x: 20, y: 17, npc: "smith", en: "Hilda", cs: "Hilda, kovářka", talk: "hilda", line: "Kovářka zamyšleně hledí na hory." },
+        { id: "barrels", x: 8, y: 4, spr: "barrel", en: "barrels", cs: "sudy", line: "Sudy hostince." },
+        { id: "crates2", x: 20, y: 15, spr: "crate", en: "crates", cs: "bedny", line: "Bedny s železem." }
+      ],
+      exits: [{ x: 11, y: 25, to: "world", tx: 9, ty: 6 }, { x: 12, y: 25, to: "world", tx: 9, ty: 6 }]
+    },
+
+    inn: {
+      id: "inn", name: "U Ospalé lišky", sub: "Hostinec", episode: 1, bg: "#07060c", seed: 5, wallPal: ["#4a2f3a", "#7a5060", "#6a4428"],
+      tiles: ["============", "============"].concat(Array(12).fill("____________")),
+      start: [5, 12],
+      objects: [
+        { id: "window", spr: "window", x: 2, y: 1, wall: true, en: "the window", cs: "okno", words: ["sad", "lonely", "sometimes"], line: "Za oknem padá sníh." },
+        { id: "fireplace", spr: "fireplace", x: 6, y: 1, wall: true, light: true, en: "the fireplace", cs: "krb", words: ["angry", "hurt", "stressed"], line: "Oheň praská jako vztek." },
+        { id: "mirror", spr: "mirror", x: 9, y: 1, wall: true, en: "the mirror", cs: "zrcadlo", words: ["body", "confused", "ashamed"], line: "Staré zrcadlo. Vidíš v něm unavenou tvář." },
+        { id: "stairs", x: 10, y: 2, w: 2, h: 2, draw: drawStairs, en: "the stairs", cs: "schody", say: [{ who: "mara", en: "Your room is upstairs. Sleep well!", cs: "Tvůj pokoj je nahoře. Dobře se vyspi!" }], line: "Schody nahoru k pokojům pro hosty." },
+        { id: "plant", spr: "plant", x: 0, y: 2, en: "the plant", cs: "květina", words: ["calm", "breathe"], line: "Květina roste pomalu a klidně." },
+        { id: "mara", x: 1, y: 4, npc: "mara", en: "Mara", cs: "Mara, hostinská", talk: "mara", line: "Hostinská utírá korbel." },
+        { id: "counter", x: 0, y: 5, w: 3, draw: drawCounter, en: "the counter", cs: "výčep", talk: "mara", line: "Za výčepem stojí Mara." },
+        { id: "elin", x: 7, y: 3, npc: "elin", en: "Elin", cs: "Elin, léčitelka", talk: "elin", line: "Léčitelka se hřeje u krbu." },
+        { id: "bench", spr: "bench", x: 9, y: 5, en: "the bench", cs: "lavice", words: ["tired", "need", "want"], line: "Lavice u zdi. Pocestní tu odpočívají." },
+        { id: "table", spr: "table", x: 5, y: 6, en: "the table", cs: "stůl", words: ["happy", "feel", "feeling"], line: "Stůl s korbely. Někdo se tu smál." },
+        { id: "candle", spr: "candle", x: 11, y: 7, light: true, en: "the candle", cs: "svíčka", words: ["safe", "always", "why", "because"], line: "Malé světlo v rohu." },
+        { id: "rug", x: 4, y: 8, w: 3, h: 2, under: true, block: false, draw: drawRug, en: "the rug", cs: "koberec", line: "Starý koberec s liškou." },
+        { id: "barrel1", spr: "barrel", x: 0, y: 8, en: "a barrel", cs: "sud", line: "Sud piva." },
+        { id: "barrel2", spr: "barrel", x: 0, y: 9, en: "a barrel", cs: "sud", line: "Sud vody." },
+        { id: "scroll1", spr: "scroll", x: 2, y: 11, under: true, block: false, text: "t1", en: "a letter", cs: "dopis", line: "Na zemi leží dopis." },
+        { id: "table2", spr: "table", x: 8, y: 10, en: "a table", cs: "stůl", line: "Prázdný stůl." },
+        { id: "trapdoor", spr: "trapdoor", x: 10, y: 11, under: true, block: false, en: "the trapdoor", cs: "padací dveře do sklepa", words: ["afraid", "worried", "never", "guilty"], cellar: true, line: "Ze sklepa je slyšet škrábání." },
+        { id: "chest", spr: "chest", x: 11, y: 12, chest: true, en: "a chest", cs: "truhla", line: "Truhla pro hosty." }
+      ],
+      exits: [{ x: 5, y: 13, to: "town", tx: 4, ty: 6, dir: "down" }, { x: 6, y: 13, to: "town", tx: 4, ty: 6, dir: "down" }],
+      riddleGiver: "elin",
+      riddles: [
+        { en: "You sit here when you are tired.", cs: "Sedíš tady, když jsi unavený.", answer: "bench" },
+        { en: "It is hot. It is like anger.", cs: "Je horký. Je jako vztek.", answer: "fireplace" },
+        { en: "You look at your body and your face here.", cs: "Tady se díváš na své tělo a tvář.", answer: "mirror" },
+        { en: "Outside it is grey. Sometimes you feel sad and lonely here.", cs: "Venku je šedo. Tady se někdy cítíš smutně a osaměle.", answer: "window" },
+        { en: "A small light. With it you feel safe.", cs: "Malé světlo. S ním se cítíš v bezpečí.", answer: "candle" },
+        { en: "It is green and calm. It needs water.", cs: "Je zelená a klidná. Potřebuje vodu.", answer: "plant" }
+      ]
+    },
+
+    cellar: {
+      id: "cellar", name: "Sklep", sub: "Pod hostincem", episode: 1, cave: true, dark: true, bg: "#030206", seed: 9,
+      tiles: [
+        "==============",
+        "==============",
+        "=dddddd==dddd=",
+        "=dddddd==dddd=",
+        "=dddddddddddd=",
+        "=ddd==ddddddd=",
+        "=ddd==ddd==dd=",
+        "=ddddddddd==d=",
+        "====ddddddddd=",
+        "=ddddddd=dddd=",
+        "=ddddddd=dddd=",
+        "=============="
+      ],
+      start: [2, 3],
+      objects: [
+        { id: "ladder", x: 2, y: 2, draw: drawLadder, block: false, under: true, en: "the ladder", cs: "žebřík", door: { to: "inn", x: 10, y: 12, dir: "down" }, line: "Žebřík nahoru do hostince." },
+        { id: "torch1", x: 4, y: 1, draw: drawTorch, light: true, wall: true, en: "a torch", cs: "pochodeň", line: "Pochodeň slabě hoří." },
+        { id: "torch2", x: 10, y: 1, draw: drawTorch, light: true, wall: true, en: "a torch", cs: "pochodeň", line: "Pochodeň slabě hoří." },
+        { id: "torch3", x: 6, y: 8, draw: drawTorch, light: true, wall: true, en: "a torch", cs: "pochodeň", line: "Pochodeň slabě hoří." },
+        { id: "cbar1", spr: "barrel", x: 1, y: 9, en: "a barrel", cs: "sud", line: "Prokousaný sud." },
+        { id: "cbar2", spr: "crate", x: 7, y: 9, en: "a crate", cs: "bedna", line: "Rozkousaná bedna s jablky." },
+        { id: "cbar3", spr: "crate", x: 12, y: 2, en: "a crate", cs: "bedna", line: "Bedna plná slámy." },
+        { id: "hole", x: 12, y: 10, draw: drawHole, boss: 1, en: "a big hole", cs: "velká díra", line: "Z díry svítí dvě žluté oči." }
+      ]
+    },
+
+    guild: {
+      id: "guild", name: "Cech léčitelů", sub: "Síň, kde lidé mluví a léčitelé naslouchají", episode: 2, seed: 7, wallPal: ["#2f3466", "#5a6198", "#3a3a5a"],
+      tiles: [
+        "============",
+        "============",
+        "ssssssssssss",
+        "ssssssssssss",
+        "ssssssssssss",
+        "ssssssssssss",
+        "ssssssssssss",
+        "ssssssssssss",
+        "ssssssssssss",
+        "ssssssssssss"
+      ],
+      start: [5, 8],
+      objects: [
+        { id: "innerdoor", spr: "door", x: 1, y: 1, wall: true, en: "the session room", cs: "místnost pro sezení", words: ["boundary", "relationship"], line: "Dveře do místnosti, kde probíhají sezení." },
+        { id: "clock", spr: "clock", x: 4, y: 1, wall: true, en: "the clock", cs: "hodiny", words: ["session", "appointment", "progress"], line: "Hodiny tiše tikají." },
+        { id: "gwindow", spr: "window", x: 7, y: 1, wall: true, en: "the window", cs: "okno", words: [], line: "Venku je klidný den." },
+        { id: "bookshelf", spr: "bookshelf", x: 10, y: 2, en: "the bookshelf", cs: "knihovna", words: ["story", "memory", "remember"], line: "Každá kniha je něčí příběh." },
+        { id: "lamp", spr: "lamp", x: 0, y: 3, light: true, en: "the lamp", cs: "lampa", words: [], line: "Lampa dává teplé světlo." },
+        { id: "elin2", x: 8, y: 4, npc: "elin", en: "Elin", cs: "Elin, léčitelka", talk: "elin", line: "Elin se na tebe vlídně dívá." },
+        { id: "chair", spr: "armchair", x: 2, y: 5, en: "the client's chair", cs: "křeslo klienta", words: ["client", "trust", "share"], line: "Tady sedí ten, kdo přišel pro pomoc." },
+        { id: "tissues", spr: "tissues", x: 4, y: 5, en: "the tissues", cs: "kapesníky", words: ["talk", "understand", "silence"], line: "Kapesníky jsou vždy po ruce." },
+        { id: "chair2", spr: "armchair", x: 6, y: 5, en: "the healer's chair", cs: "křeslo léčitele", words: ["therapist", "listen", "empathy"], line: "Tady sedí léčitel." },
+        { id: "rug", spr: "rug", x: 4, y: 7, under: true, block: false, en: "the rug", cs: "koberec", words: ["tellmore", "howfeel"], line: "Na koberci zní nejčastější věty." },
+        { id: "desk", spr: "desk", x: 1, y: 8, en: "the desk", cs: "stůl", words: ["goal", "question", "problem"], line: "Zápisník s poznámkami ze sezení." },
+        { id: "plant2", spr: "plant", x: 10, y: 7, en: "the plant", cs: "květina", words: ["change", "support", "notice"], line: "I květina potřebuje péči." },
+        { id: "scroll2", spr: "scroll", x: 3, y: 8, under: true, block: false, text: "t2", en: "a scroll", cs: "svitek", line: "Svitek o bezpečném místě." },
+        { id: "scroll3", spr: "scroll", x: 8, y: 8, under: true, block: false, text: "t3", en: "a scroll", cs: "svitek", line: "Svitek o dospívající dívce." }
+      ],
+      exits: [{ x: 5, y: 9, to: "town", tx: 18, ty: 6, dir: "down" }, { x: 6, y: 9, to: "town", tx: 18, ty: 6, dir: "down" }],
+      riddleGiver: "elin2",
+      riddles: [
+        { en: "Here the client sits. Trust starts here.", cs: "Tady sedí klient. Tady začíná důvěra.", answer: "chair" },
+        { en: "Tick, tock. The session is fifty minutes.", cs: "Tik, tak. Sezení trvá padesát minut.", answer: "clock" },
+        { en: "Many stories. Many memories. Many books.", cs: "Mnoho příběhů. Mnoho vzpomínek. Mnoho knih.", answer: "bookshelf" },
+        { en: "When the client cries, he needs these.", cs: "Když klient pláče, potřebuje tohle.", answer: "tissues" },
+        { en: "Write your goal and your questions here.", cs: "Sem si napiš svůj cíl a své otázky.", answer: "desk" },
+        { en: "It grows slowly. Change needs time and support.", cs: "Roste pomalu. Změna potřebuje čas a podporu.", answer: "plant2" }
+      ]
+    }
+  };
+
+  // ---------- Mapa kraje ----------
+  function worldTiles() {
+    const W = 20, H = 24, t = tools(grid(W, H, "."));
+    t.blob(2, 2, 4, "F"); t.blob(6, 1, 2, "F"); t.blob(1, 9, 3, "F"); t.blob(3, 12, 2, "F"); t.blob(17, 1, 1, "F");
+    for (let y = 0; y < H; y++) for (let x = 15 + Math.round(Math.sin(y / 3) * 1.5); x < W; x++) t.set(x, y, "w");
+    t.rect(0, 15, 16, 1, "w"); // řeka do moře
+    for (let x = 0; x < W; x++) { t.set(x, 23, "N"); t.set(x, 22, x % 3 ? "N" : "M"); }
+    t.rect(0, 19, 8, 3, "M"); t.rect(12, 18, 4, 4, "M"); t.rect(0, 20, 5, 2, "N"); t.rect(12, 20, 4, 2, "N"); t.rect(16, 19, 4, 3, "N");
+    t.rect(8, 19, 4, 3, "n"); t.rect(9, 22, 2, 1, "n");
+    const road = (pts) => { for (let i = 1; i < pts.length; i++) { let [x, y] = pts[i - 1]; const [x2, y2] = pts[i]; while (x !== x2) { t.set(x, y, "p"); x += Math.sign(x2 - x); } while (y !== y2) { t.set(x, y, "p"); y += Math.sign(y2 - y); } t.set(x, y, "p"); } };
+    road([[9, 6], [9, 10], [10, 10], [10, 18]]);
+    road([[9, 9], [4, 9]]); t.set(3, 9, ".");
+    road([[10, 10], [13, 10]]);
+    road([[10, 17], [12, 17]]);
+    road([[10, 13], [6, 13], [6, 16]]);
+    t.set(10, 15, "b"); t.set(6, 15, "b");
+    [[6, 6], [12, 8], [7, 11], [13, 13], [4, 17], [11, 3], [14, 6], [8, 3]].forEach(([x, y]) => { if (t.out()[y][x] === ".") t.set(x, y, ","); });
+    [[12, 4], [13, 7], [7, 8], [12, 12], [3, 17], [8, 17], [14, 14], [11, 1], [5, 6]].forEach(([x, y]) => { if (t.out()[y][x] === ".") t.set(x, y, y % 2 ? "P" : "T"); });
+    [[7, 4], [12, 14], [2, 17]].forEach(([x, y]) => { if (t.out()[y][x] === ".") t.set(x, y, "r"); });
+    return t.out();
+  }
+  MAPS.world = {
+    id: "world", name: "Kraj", sub: "Údolí pod Bílými horami", tiles: worldTiles(), start: [9, 6], water: true, seed: 12, edge: "F", bg: "#123a1c",
+    objects: [
+      { id: "wOak", x: 9, y: 5, draw: drawTown, en: "Oakvale", cs: "městečko Oakvale", door: { to: "town", x: 11, y: 23, dir: "up" }, line: "Městečko u řeky. Tady začíná tvůj příběh." },
+      { id: "wMill", x: 3, y: 9, spr: "oldhouse", en: "the Old Mill", cs: "Starý mlýn", ep: 3, line: "Opuštěný mlýn v lese. V noci tam pláče dítě." },
+      { id: "wCamp", x: 7, y: 16, spr: "tent", en: "the River Camp", cs: "Tábor u řeky", ep: 5, line: "Tábor mladých poutníků." },
+      { id: "wMine", x: 13, y: 17, draw: drawCaveMouth, en: "the Silent Mine", cs: "Tichý důl", ep: 4, line: "Horníci ztuhli strachy a nemluví." },
+      { id: "wTower", x: 14, y: 10, spr: "tower", en: "the Tower of Books", cs: "Věž knih", ep: 6, line: "Stará věž plná knih." },
+      { id: "wPeak", x: 10, y: 21, spr: "peak", en: "the Frozen Peak", cs: "Ledový vrch", ep: 7, line: "Doupě bílého draka." }
+    ]
+  };
+
+  // ---------- Rozhovory ----------
+  window.STORY = {
+    intro: [
+      { who: "narrator", cs: "Cestuješ z daleké země. Vůz tě v noci vysadí v městečku Oakvale. Je léto, ale padá sníh." },
+      { who: "narrator", cs: "Lidé tady mluví jen anglicky. A v tomhle kraji mají slova moc: pravdivé slovo je kouzlo." },
+      { who: "mara", en: "Hello! Welcome to the Sleepy Fox. I am Mara.", cs: "Ahoj! Vítej v hostinci U Ospalé lišky. Jsem Mara." },
+      { who: "mara", en: "You are cold and tired. Sit by the fire.", cs: "Je ti zima a jsi unavený. Sedni si k ohni." },
+      { who: "elin", en: "Hello. I am Elin. I am a healer.", cs: "Ahoj. Jsem Elin. Jsem léčitelka." },
+      { who: "elin", en: "People here are afraid. A white dragon lives in the mountains.", cs: "Lidé tady mají strach. V horách žije bílý drak." },
+      { who: "elin", en: "Words are magic here. Learn the words, and you can help people.", cs: "Slova jsou tady kouzla. Nauč se je a budeš moct lidem pomáhat." },
+      { who: "narrator", cs: "Klepni na věc s jiskrou ✦ a objevíš slova. Slova, která je potřeba zopakovat, ožijí jako příšery. Porazíš je tím, že slovo napíšeš." }
+    ],
+    riddleStart: [
+      { who: "elin", en: "Good! Now I have questions for you.", cs: "Dobře! Teď mám pro tebe otázky." },
+      { who: "narrator", cs: "Přečti hádanku a dojdi ke správné věci." }
+    ],
+    cellarQuest: [
+      { who: "narrator", cs: "Ze sklepa se ozve rána a pištění." },
+      { who: "mara", en: "Help! There are rats in the cellar. Big rats! I am afraid.", cs: "Pomoc! Ve sklepě jsou krysy. Velké krysy! Bojím se." },
+      { who: "elin", en: "Go down. Use your words. I am with you.", cs: "Jdi dolů. Použij svá slova. Jsem s tebou." }
+    ],
+    cellarLocked: [
+      { who: "mara", en: "No, no! The cellar is not safe. Stay here.", cs: "Ne, ne! Sklep není bezpečný. Zůstaň tady." },
+      { who: "narrator", cs: "Nejdřív objev všechna slova v hostinci a rozlušti tři hádanky Elin." }
+    ],
+    guildIntro: [
+      { who: "elin", en: "Welcome to the Guild of Healers. Here, people talk and we listen.", cs: "Vítej v Cechu léčitelů. Tady lidé mluví a my nasloucháme." },
+      { who: "elin", en: "Many people in Oakvale are sad and afraid. The dragon is near.", cs: "Hodně lidí v Oakvale je smutných a vystrašených. Drak je blízko." },
+      { who: "elin", en: "Learn the words of this room. Then you can help them.", cs: "Nauč se slova této místnosti. Pak jim budeš moct pomáhat." }
+    ],
+    talk: {
+      mara: [
+        [{ who: "mara", en: "Are you hungry? The soup is hot.", cs: "Máš hlad? Polévka je horká." }],
+        [{ who: "mara", en: "The snow is strange. It is summer!", cs: "Ten sníh je divný. Je přece léto!" }],
+        [{ who: "mara", en: "I am tired, but I am happy. You are here.", cs: "Jsem unavená, ale šťastná. Jsi tady." }]
+      ],
+      elin: [
+        [{ who: "elin", en: "Breathe slowly. You are safe here.", cs: "Dýchej pomalu. Tady jsi v bezpečí." }],
+        [{ who: "elin", en: "How do you feel today?", cs: "Jak se dnes cítíš?" }],
+        [{ who: "elin", en: "A true word is a spell. Say it well.", cs: "Pravdivé slovo je kouzlo. Řekni ho dobře." }]
+      ],
+      guard: [
+        [{ who: "guard", en: "Stop. The forest road is closed. There are wolves.", cs: "Stůj. Cesta do lesa je zavřená. Jsou tam vlci." }],
+        [{ who: "guard", en: "I am not afraid. Well... sometimes.", cs: "Nebojím se. No... někdy." }]
+      ],
+      tom: [
+        [{ who: "tom", en: "Hi! I am Tom. Are you a mage?", cs: "Ahoj! Jsem Tom. Jsi kouzelník?" }],
+        [{ who: "tom", en: "My mother is sad. She never smiles now.", cs: "Moje máma je smutná. Teď se nikdy neusmívá." }]
+      ],
+      bren: [
+        [{ who: "bren", en: "I am old. I remember the last dragon.", cs: "Jsem starý. Pamatuju si posledního draka." }],
+        [{ who: "bren", en: "People are angry and afraid. They do not talk.", cs: "Lidé jsou naštvaní a vystrašení. Nemluví spolu." }]
+      ],
+      hilda: [
+        [{ who: "hilda", en: "My brother is in the mountains. I am worried.", cs: "Můj bratr je v horách. Mám o něj strach." }],
+        [{ who: "hilda", en: "When I am stressed, I work. Bang, bang!", cs: "Když jsem ve stresu, pracuju. Buch, buch!" }]
+      ]
+    },
+    exam: {
+      1: { boss: "ratking", where: "Krysí král ve sklepě pod hostincem",
+        weak: [
+          { who: "rat", en: "Squeak! I am the Rat King! Your words are weak.", cs: "Píí! Jsem Krysí král! Tvoje slova jsou slabá." },
+          { who: "narrator", cs: "Krysí král se schoval do díry. Na finální zkoušku potřebuješ upevnit všech 5 uzlů stromu dovedností." }
+        ],
+        intro: [
+          { who: "rat", en: "Squeak! I am the Rat King! This cellar is mine!", cs: "Píí! Jsem Krysí král! Tenhle sklep je můj!" },
+          { who: "narrator", cs: "Finální zkouška epizody 1. Prověří slova, gramatiku, poslech, čtení i mluvení." }
+        ],
+        today: [
+          { who: "rat", en: "Not today! Come back tomorrow.", cs: "Dnes ne! Přijď zítra." },
+          { who: "narrator", cs: "Dnes už máš zkoušku složenou. Druhé složení se počítá jen jiný den." }
+        ],
+        flee: [
+          { who: "rat", en: "You are strong... But I come back tomorrow!", cs: "Jsi silný... Ale zítra se vrátím!" },
+          { who: "narrator", cs: "Zkoušku jsi složil poprvé. Odznak dostaneš, až ji složíš ještě jednou, jiný den." }
+        ],
+        win: [
+          { who: "rat", en: "Squeak... You win. I go away. Forever.", cs: "Píí... Vyhrál jsi. Odcházím. Navždy." },
+          { who: "mara", en: "The cellar is safe! Thank you! You are a hero!", cs: "Sklep je bezpečný! Děkuju! Jsi hrdina!" },
+          { who: "elin", en: "You are a true word-mage now. Come to the Guild of Healers.", cs: "Teď jsi skutečný mág slov. Přijď do Cechu léčitelů." },
+          { who: "narrator", cs: "Získal jsi Odznak prvního slova 🪶. Cech léčitelů v Oakvale je otevřený." }
+        ],
+        fail: [
+          { who: "rat", en: "Ha! Your words are weak today!", cs: "Cha! Tvoje slova jsou dnes slabá!" },
+          { who: "narrator", cs: "Nic jsi neztratil. Potrénuj části pod 70 % a zkus to znovu, klidně ještě dnes." }
+        ],
+        gone: [{ who: "narrator", cs: "Díra je prázdná. Krysí král je pryč." }]
+      },
+      2: { boss: "goblinboss", where: "u Elin v Cechu léčitelů",
+        weak: [
+          { who: "elin", en: "You learn well. But you are not ready yet.", cs: "Učíš se dobře. Ale ještě nejsi připravený." },
+          { who: "narrator", cs: "Upevni všech 5 uzlů stromu dovedností epizody 2. Pak tě Elin pošle na zkoušku." }
+        ],
+        intro: [
+          { who: "elin", en: "Help! A goblin is in the guild. He steals our books!", cs: "Pomoc! V cechu je goblin. Krade naše knihy!" },
+          { who: "goblin", en: "Your stories are mine now!", cs: "Vaše příběhy jsou teď moje!" },
+          { who: "narrator", cs: "Finální zkouška epizody 2." }
+        ],
+        today: [{ who: "elin", en: "Rest now. Come back tomorrow.", cs: "Teď si odpočiň. Přijď zítra." }],
+        flee: [
+          { who: "goblin", en: "Ouch! I come back tomorrow!", cs: "Au! Zítra se vrátím!" },
+          { who: "narrator", cs: "Zkoušku jsi složil poprvé. Odznak dostaneš po druhém složení, jiný den." }
+        ],
+        win: [
+          { who: "goblin", en: "Here are your books. I go!", cs: "Tady máte knihy. Mizím!" },
+          { who: "elin", en: "You listen like a true healer. Thank you.", cs: "Nasloucháš jako skutečný léčitel. Děkuju." },
+          { who: "narrator", cs: "Získal jsi Odznak naslouchání 👂. Další epizoda se teprve píše." }
+        ],
+        fail: [
+          { who: "goblin", en: "Ha! I keep the books!", cs: "Cha! Knihy si nechám!" },
+          { who: "narrator", cs: "Nic jsi neztratil. Potrénuj slabší části a zkus to znovu." }
+        ],
+        gone: [{ who: "elin", en: "The books are safe. Thank you.", cs: "Knihy jsou v bezpečí. Děkuju." }]
+      }
+    },
+    names: { mara: "Mara", elin: "Elin", guard: "Strážný", tom: "Tom", bren: "Bren", hilda: "Hilda", rat: "Krysí král", goblin: "Goblin", narrator: "" },
+    faces: { mara: "mara", elin: "elin", guard: "guard", tom: "tom", bren: "oldman", hilda: "smith" }
+  };
+
+  // ---------- Epizody a strom dovedností ----------
+  window.EPISODES = [
+    { n: 1, level: "A1.1", title: "Příjezd do Oakvale", map: "inn", wordsLayer: 1, badge: { id: "b1", name: "Odznak prvního slova", icon: "🪶" }, boss: "ratking",
+      grammar: [{ name: "be: am / is / are", lessons: "1–2" }, { name: "my / your / his / her", lessons: "59–60" }, { name: "a / an, množné číslo", lessons: "65–66" }], text: "t1" },
+    { n: 2, level: "A1.2", title: "Cech léčitelů", map: "guild", wordsLayer: 2, badge: { id: "b2", name: "Odznak naslouchání", icon: "👂" }, boss: "goblin",
+      grammar: [{ name: "přítomný čas prostý a průběhový", lessons: "3–8" }, { name: "there is / there are", lessons: "37" }, { name: "předložky místa", lessons: "44–45" }], text: "t2" },
+    { n: 3, level: "A2.1", title: "Starý mlýn", wordsLayer: 3, badge: { id: "b3", name: "Odznak paměti", icon: "🕯️" }, grammar: [{ name: "have got", lessons: "9–10" }, { name: "was / were, minulý čas", lessons: "11–12" }] },
+    { n: 4, level: "A2.2", title: "Tichý důl", wordsLayer: 4, badge: { id: "b4", name: "Odznak hojení", icon: "💗" }, grammar: [{ name: "nepravidelná slovesa", lessons: "13–14" }, { name: "předpřítomný čas", lessons: "15–18" }, { name: "can / could / must", lessons: "29–31" }] },
+    { n: 5, level: "A2.3", title: "Tábor u řeky", wordsLayer: 5, badge: { id: "b5", name: "Odznak mostu", icon: "🌉" }, grammar: [{ name: "going to / will", lessons: "25–28" }, { name: "slovesa s -ing a to", lessons: "51–54" }] },
+    { n: 6, level: "B1.1", title: "Věž knih", wordsLayer: 6, badge: { id: "b6", name: "Odznak archiváře", icon: "📚" }, grammar: [{ name: "trpný rod", lessons: "21–22" }, { name: "přídavná jména a 2. stupeň", lessons: "85–92" }, { name: "who / which", lessons: "97–102" }] },
+    { n: 7, level: "B1", title: "Bílý drak", wordsLayer: 7, badge: { id: "b7", name: "Odznak dračího slova", icon: "🐉" }, grammar: [{ name: "should / might / would like", lessons: "32–36" }] }
+  ];
+
+  window.NOTICES = [
+    { ep: 1, title: "Rats in the cellar!", en: "Big rats in the cellar of the Sleepy Fox. Please help! Mara", cs: "Velké krysy ve sklepě hostince U Ospalé lišky. Prosím, pomozte! Mara" },
+    { ep: 2, title: "Helper wanted", en: "The Guild of Healers needs a helper. Can you listen? Come to the Guild. Elin", cs: "Cech léčitelů hledá pomocníka. Umíš naslouchat? Přijď do cechu. Elin" },
+    { ep: 3, title: "The Old Mill", en: "At night, a child cries in the Old Mill. Nobody lives there. Who is it?", cs: "V noci ve Starém mlýně pláče dítě. Nikdo tam nebydlí. Kdo to je?" },
+    { ep: 4, title: "The Silent Mine", en: "The miners do not talk. They are frozen with fear. Help them.", cs: "Horníci nemluví. Ztuhli strachy. Pomozte jim." },
+    { ep: 5, title: "The River Camp", en: "The young people at the river camp do not talk to adults. Can you listen?", cs: "Mladí v táboře u řeky nemluví s dospělými. Dokážeš je vyslechnout?" },
+    { ep: 6, title: "The Tower of Books", en: "Old books in the tower can help us with the dragon. Find them.", cs: "Staré knihy ve věži nám můžou s drakem pomoct. Najdi je." },
+    { ep: 7, title: "The white dragon", en: "Frost, the white dragon, lives on the Frozen Peak. Who can go there?", cs: "Mráz, bílý drak, žije na Ledovém vrchu. Kdo tam dokáže jít?" }
+  ];
+
+  window.MAPS = MAPS;
+})();
