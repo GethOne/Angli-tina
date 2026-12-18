@@ -193,3 +193,31 @@ input[type=time] { background: var(--card); color: var(--text); border: 1px soli
 .journey li.here span { background: var(--gold); color: #1b1530; }
 .journey em { color: var(--gold); font-style: normal; font-size: .8rem; margin-left: auto; }
 .menu .panel { flex-direction: row; justify-content: space-between; }
+
+/* Boj a schopnosti */
+.battle { gap: 10px; }
+.b-top { display: flex; justify-content: space-between; align-items: center; }
+.b-scene { background: #0e0b1c; border-radius: var(--r); padding: 6px; border: 2px solid var(--line); }
+#bcv { width: 100%; height: auto; image-rendering: pixelated; display: block; border-radius: 8px; }
+.b-stats { display: flex; justify-content: space-between; font-size: 1.1rem; min-height: 1.5em; }
+#combo { color: var(--gold); font-weight: 700; }
+.sk-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.opt.gone { opacity: .25; text-decoration: line-through; }
+.b-result { text-align: center; display: flex; flex-direction: column; gap: 10px; }
+.b-result h2 { margin: 0; }
+.tree { display: flex; flex-direction: column; gap: 14px; }
+.branch { display: flex; flex-direction: column; align-items: stretch; }
+.link { width: 2px; height: 14px; background: var(--gold); margin: 0 auto; opacity: .6; }
+.skill { background: var(--bg2); border: 1px solid var(--line); border-radius: var(--r); padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+.skill p { margin: 0; }
+.skill.has { border-color: var(--gold); }
+.skill.locked { opacity: .55; }
+.sk-head { display: flex; align-items: center; gap: 8px; }
+.sk-icon { font-size: 1.3rem; }
+.sk-lv { margin-left: auto; color: var(--gold); font-weight: 700; }
+.small-btn { padding: 10px; font-size: .95rem; }
+.gold { color: var(--gold); }
+.menu-btn { position: relative; }
+.dot-new { position: absolute; top: 4px; right: 4px; width: 10px; height: 10px; border-radius: 50%; background: var(--bad); }
+.lessons { color: var(--gold); margin: 0; }
+button:disabled { opacity: .45; cursor: default; }
