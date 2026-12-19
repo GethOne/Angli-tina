@@ -1410,7 +1410,7 @@
         if (f.state !== "alive" && ctx.globalAlpha <= 0) { f.state = "gone"; ctx.globalAlpha = 1; return; }
         const base = f.base || 56;
         ctx.fillStyle = "rgba(21,19,24,.3)"; ctx.beginPath(); ctx.ellipse(f.x, base, m.boss ? 18 : 9, 3, 0, 0, 7); ctx.fill();
-        const scale = (m.boss ? 2.8 * big : 1.6 * Math.min(big, 1.25)) * (i === B.cur && f.state === "alive" && !m.boss ? 1.1 : 1);
+        const scale = (m.boss ? Math.min(4.2 * big, (50 + (VH - 72) * 0.5) / 16) : 1.6 * Math.min(big, 1.25)) * (i === B.cur && f.state === "alive" && !m.boss ? 1.1 : 1);
         const w = 16 * scale;
         ctx.drawImage(img, f.x - w / 2, base - w + bob, w, w);
         if (f.hit > now) { if (window.INK) { ctx.globalAlpha = 0.55; ctx.fillStyle = "#d44b3a"; ctx.beginPath(); ctx.arc(f.x, base - w / 2 + bob, w * 0.45, 0, 7); ctx.fill(); ctx.globalAlpha = 1; ctx.drawImage(img, f.x - w / 2 + Math.sin(now / 20) * 1.5, base - w + bob, w, w); } else { ctx.globalCompositeOperation = "lighter"; ctx.drawImage(img, f.x - w / 2, base - w + bob, w, w); ctx.globalCompositeOperation = "source-over"; } }
@@ -1447,6 +1447,7 @@
         for (let j = 0; j < 12; j++) { const a = j / 12 * 6.28; ctx.fillRect(p.x + Math.cos(a) * k * 18, p.y + Math.sin(a) * k * 18, 2, 2); }
         if (p.txt) { ctx.font = window.INK ? '9px "Caveat Brush", cursive' : "bold 8px monospace"; ctx.fillStyle = p.c; ctx.fillText(p.txt, p.x - 6, p.y - 10 - k * 10); }
       }
+      if (window.INK && window.INK.paperOver) { ctx.setTransform(BQ, 0, 0, BQ, 0, 0); window.INK.paperOver(ctx, 0, 0, 144, VH, 0.9); }
       battle.raf = requestAnimationFrame(draw);
     }
     battle.raf = requestAnimationFrame(draw);
