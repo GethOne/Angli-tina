@@ -1,158 +1,324 @@
-/* v4 „Tuš a papír“: barevný vzhled podle karty hrdiny. Tmavý stůl, pergamenové panely s tušovým obrysem
-   a stínem, ploché barvy (červená, zlatá, zelená, modrá), ručně psané písmo Patrick Hand a Caveat Brush (OFL). */
+/* v4.7 „Raw linoryt & čtverečkovaný papír“: tmavý pracovní stůl, ručně střižené karty na
+   čtverečkovaném papíru s nepravidelnými tušovými okraji, původní ručně psaná písma
+   Patrick Hand a Caveat Brush (OFL, plná česká diakritika). */
 @font-face { font-family: "Patrick Hand"; font-display: swap; src: url(fonts/PatrickHand-latin.woff2) format("woff2"); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
 @font-face { font-family: "Patrick Hand"; font-display: swap; src: url(fonts/PatrickHand-latin-ext.woff2) format("woff2"); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
 @font-face { font-family: "Caveat Brush"; font-display: swap; src: url(fonts/CaveatBrush-latin.woff2) format("woff2"); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
 @font-face { font-family: "Caveat Brush"; font-display: swap; src: url(fonts/CaveatBrush-latin-ext.woff2) format("woff2"); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
 
 :root {
-  --ink: #1d1b20; --desk: #2c2a31; --parch: #eadcbf; --parch2: #dccaa6; --paper: #f6efe0;
-  --red: #d9503f; --orange: #e58a3a; --green: #6f9a4e; --blue: #5f86b8; --purple: #8b6bb3;
-  --bg: #2c2a31; --bg2: #3a3740; --card: var(--parch); --line: #1d1b20;
-  --text: #f3ead6; --soft: #c9bda5; --gold: #f2c03c; --good: #8fbf6a; --bad: #f08a7a;
-  --r: 6px; --win: var(--parch); --win-edge: 3px 4px 0 #17151a; --inset: var(--parch2);
+  --ink: #151318; --desk: #25232a; --parch: #eadcbf; --parch2: #dccaa6; --paper: #f5edd9;
+  --red: #d44b3a; --orange: #e58a3a; --green: #6f9a4e; --blue: #5f86b8; --purple: #8b6bb3;
+  --bg: #25232a; --bg2: #35323c; --card: var(--paper); --line: #151318;
+  --text: #f3ead6; --soft: #c9bda5; --gold: #f0be38; --good: #8fbf6a; --bad: #f08a7a;
+  --r: 4px; --win: var(--paper); --win-edge: 4px 5px 0 #110f14; --inset: var(--parch2);
+  --raw-r: 255px 12px 225px 14px / 13px 225px 12px 255px;
+  --raw-r2: 14px 235px 12px 245px / 245px 12px 235px 14px;
+  --grid-bg:
+    linear-gradient(to right, rgba(75, 98, 118, .13) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(75, 98, 118, .13) 1px, transparent 1px);
 }
 html, body { background: var(--desk); }
 body { font-family: "Patrick Hand", system-ui, sans-serif; font-size: 20px; line-height: 1.4; text-shadow: none; background: var(--desk); color: var(--text); }
 button, input, select, textarea { font-family: inherit; text-shadow: none; }
-h1, h2 { font-family: "Caveat Brush", "Patrick Hand", cursive; font-weight: 400; color: var(--gold); text-shadow: none; letter-spacing: .01em; }
+h1, h2 { font-family: "Caveat Brush", "Patrick Hand", cursive; font-weight: 400; color: var(--gold); text-shadow: 2px 2px 0 #110f14; letter-spacing: .01em; }
 h3 { font-family: "Caveat Brush", "Patrick Hand", cursive; font-weight: 400; }
 .kicker { font-family: "Caveat Brush", cursive; letter-spacing: .02em; color: var(--gold); font-size: .95rem; }
 b, strong { font-weight: 700; }
 
-/* Pergamenové panely (uvnitř tmavý text) */
+/* Ručně střižené panely na čtverečkovaném papíru */
 .panel, .obj-panel, .hud, .card, .shadow-card, .list-item, .dlg, .quest, .stats-row > div, .skill, .beast,
 .journey li, .layer, .week, .note, .fact, .pop, .explore, .qline, .taunt, .b-result, .bag-item, .quest-card,
 .sheet, .qcard, .b-note, .ep, .mm-card, .badge-big, #toast, .hero {
-  --text: #1d1b20; --soft: #6e5d48; --gold: #a8521f; --line: #1d1b20; --inset: #dccaa6; --good: #3f6b3a; --bad: #b8392b;
-  background: var(--parch); color: #1d1b20; border: 2px solid var(--ink); border-radius: 6px; box-shadow: 3px 4px 0 #17151a;
+  --text: #151318; --soft: #635340; --gold: #a84d1c; --line: #151318; --inset: #dccaa6; --good: #3c6936; --bad: #b8392b;
+  background-color: var(--paper);
+  background-image: var(--grid-bg);
+  background-size: 20px 20px;
+  color: #151318;
+  border: 2.5px solid var(--ink);
+  border-radius: var(--raw-r);
+  box-shadow: 4px 5px 0 #110f14;
 }
-.shadow-card, .layer { background: var(--parch); }
-.quest { background: #f2c03c; }
+.panel:nth-child(even), .beast:nth-child(even), .list-item:nth-child(even), .ep:nth-child(even), .mm-card:nth-child(even) {
+  border-radius: var(--raw-r2);
+}
+.shadow-card, .layer { background-color: var(--parch); }
+.quest { background-color: #f0be38; background-image: none; transform: rotate(-0.4deg); }
 .quest .q-text, .q2 .q-text { color: inherit; }
-.taunt { background: var(--parch2); border-left: 6px solid var(--purple); font-style: italic; }
-.list-item::before { color: var(--red); opacity: .6; }
+.taunt {
+  background-color: var(--parch); background-image: none;
+  border-left: 7px solid var(--purple);
+  font-style: italic;
+  transform: rotate(-0.7deg);
+}
+.battle.boss .taunt { border-left-color: var(--red); transform: rotate(0.6deg); }
+.list-item::before { color: var(--red); opacity: .7; }
 .list-item b, .word, .big-cs, .qcard .big-cs, .dlg-narr, .ep-gram, .note { color: inherit; }
-.meaning { color: #a8521f; }
-.lock { color: #a8521f; }
-.hero { background: var(--parch); }
+.qcard .word, .qcard .big-cs { font-family: "Caveat Brush", "Patrick Hand", cursive; letter-spacing: .01em; }
+.meaning { color: #a84d1c; }
+.lock { color: #a84d1c; }
+.hero { background-color: var(--paper); }
 
 /* Lišty nahoře: tmavý pruh s barevným nadpisem */
-.hud2, .battle .b-top { background: var(--desk); border-bottom: 2px solid #17151a; box-shadow: none; color: var(--text); --soft: #c9bda5; }
-.hud-place b { font-family: "Caveat Brush", cursive; font-weight: 400; font-size: 1.15rem; color: var(--gold); }
-.battle .b-top b { font-family: "Caveat Brush", cursive; font-weight: 400; font-size: 1.1rem; color: var(--gold); }
-.battle.boss .b-top b { color: #ff8a73; }
+.hud2, .battle .b-top { background: var(--desk); border-bottom: 2.5px solid #110f14; box-shadow: none; color: var(--text); --soft: #c9bda5; }
+.hud-place b { font-family: "Caveat Brush", cursive; font-weight: 400; font-size: 1.2rem; color: var(--gold); }
+.battle .b-top b { font-family: "Caveat Brush", cursive; font-weight: 400; font-size: 1.15rem; color: var(--gold); }
+.battle.boss .b-top b { color: #ff836c; }
 
-/* Tlačítka */
-.primary { background: var(--red); color: #fff8ea; border: 2px solid var(--ink); border-radius: 6px; box-shadow: 2px 3px 0 #17151a; font-weight: 400; text-shadow: none; font-size: 1.05em; }
-.primary:active { transform: translate(2px, 3px); box-shadow: 0 0 0 #17151a; }
+/* Ručně kreslená tlačítka s tvrdým tušovým stínem */
+.primary {
+  font-family: "Caveat Brush", "Patrick Hand", cursive;
+  background: var(--red); color: #fff8ea;
+  border: 2.5px solid var(--ink);
+  border-radius: var(--raw-r2);
+  box-shadow: 3px 4px 0 #110f14;
+  font-weight: 400; text-shadow: none; font-size: 1.15em; letter-spacing: .02em;
+  transform: rotate(-0.4deg);
+}
+.primary:active { transform: translate(3px, 4px) rotate(-0.4deg); box-shadow: 0 0 0 #110f14; }
 .primary.danger, button.danger { background: #8a2f26; color: #fff8ea; border-color: var(--ink); }
-.ghost, .icon-btn, .seg { background: var(--parch2); color: var(--ink); border: 2px solid var(--ink); border-radius: 6px; box-shadow: 2px 2px 0 #17151a; }
-.ghost:active, .icon-btn:active { transform: translate(1px, 2px); box-shadow: 0 0 0 #17151a; }
+.ghost, .icon-btn, .seg {
+  background: var(--parch); color: var(--ink);
+  border: 2.2px solid var(--ink);
+  border-radius: var(--raw-r);
+  box-shadow: 2.5px 3px 0 #110f14;
+}
+.ghost:active, .icon-btn:active { transform: translate(2px, 2px); box-shadow: 0 0 0 #110f14; }
 .seg button { color: var(--ink); }
 .seg button.on { background: var(--gold); color: var(--ink); }
 .back { color: var(--gold); }
-.quiet-btn { background: var(--blue); color: #fff8ea; border: 2px solid var(--ink); }
-.easy-tag { color: #6e5d48; border-color: #6e5d48; }
+.quiet-btn { background: var(--blue); color: #fff8ea; border: 2.2px solid var(--ink); border-radius: var(--raw-r); }
+.easy-tag { color: #635340; border-color: #635340; }
 
 /* Lišty a ukazatele */
-.bar { background: var(--parch2); border: 2px solid var(--ink); border-radius: 3px; }
+.bar { background: var(--parch2); border: 2px solid var(--ink); border-radius: var(--raw-r); }
 .bar i { background: var(--gold); border-right: 2px solid var(--ink); }
 /* Časovač jako hořící doutnák s plamínkem */
 .tbar, .battle .tbar { position: relative; height: 22px; margin: 2px 14px 0 8px; background: none; border: 0; border-radius: 0; overflow: visible; }
 .tbar::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 3px dotted rgba(201, 189, 165, .45); transform: translateY(-50%); }
-.tbar i { position: relative; top: 50%; height: 5px; transform: translateY(-50%); border-radius: 3px; border: 0;
-  background: repeating-linear-gradient(110deg, #c79463 0 5px, #8a5e3c 5px 8px); box-shadow: 0 0 0 1.5px var(--ink); animation: none; }
+.tbar i { position: relative; top: 50%; height: 5.5px; transform: translateY(-50%); border-radius: 3px; border: 0;
+  background: repeating-linear-gradient(110deg, #c79463 0 5px, #8a5e3c 5px 8px); box-shadow: 0 0 0 1.8px var(--ink); animation: none; }
 .tbar i::after { content: ""; position: absolute; right: -10px; top: 50%; width: 20px; height: 26px; margin-top: -19px;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 26'%3E%3Cpath d='M10 1C14 7 18 11 17 17C16 22 13 25 10 25C6 25 3 22 3 18C3 14 6 12 7 8C8 11 9 12 10 12C9 8 9 5 10 1Z' fill='%23e58a3a' stroke='%231d1b20' stroke-width='1.6' stroke-linejoin='round'/%3E%3Cpath d='M10 13C12 16 14 18 13 21C12 23 11 24 10 24C8 24 7 22 7 20C7 18 9 17 10 13Z' fill='%23f2c03c'/%3E%3C/svg%3E") center / contain no-repeat;
-  transform-origin: 50% 90%; animation: flame .35s ease-in-out infinite alternate; }
-.tbar i.low::after { animation-duration: .18s; filter: hue-rotate(-18deg) saturate(1.3); }
-.tbar i.low { background: repeating-linear-gradient(110deg, #d9503f 0 5px, #8a2f26 5px 8px); }
-@keyframes flame { from { transform: scale(.92, 1) rotate(-4deg); } to { transform: scale(1.06, 1.12) rotate(4deg); } }
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 26'%3E%3Cpath d='M10 1C14 7 18 11 17 17C16 22 13 25 10 25C6 25 3 22 3 18C3 14 6 12 7 8C8 11 9 12 10 12C9 8 9 5 10 1Z' fill='%23d44b3a' stroke='%23151318' stroke-width='1.8' stroke-linejoin='round'/%3E%3Cpath d='M10 13C12 16 14 18 13 21C12 23 11 24 10 24C8 24 7 22 7 20C7 18 9 17 10 13Z' fill='%23f0be38'/%3E%3C/svg%3E") center / contain no-repeat;
+  transform-origin: 50% 90%; animation: flame .32s ease-in-out infinite alternate; }
+.tbar i.low::after { animation-duration: .16s; filter: hue-rotate(-14deg) saturate(1.3); }
+.tbar i.low { background: repeating-linear-gradient(110deg, #d44b3a 0 5px, #8a2f26 5px 8px); }
+@keyframes flame { from { transform: scale(.92, 1) rotate(-5deg); } to { transform: scale(1.08, 1.14) rotate(5deg); } }
 @media (prefers-reduced-motion: reduce) { .tbar i::after { animation: none; } }
 .hud-xp { color: var(--gold); }
 
 /* Mapa a boj */
 .stage { background: var(--desk); }
 .stage > canvas, .battle .b-scene canvas, .beast-img, .hud-avatar, .dlg-face { image-rendering: auto; }
-.room-wrap, .b-scene { background: var(--desk); border: 2px solid var(--ink); border-radius: 6px; box-shadow: 3px 4px 0 #17151a; padding: 0; }
-.battle.boss .b-scene { border-color: var(--ink); box-shadow: 3px 4px 0 #6a1e16; }
-.stage .dialog, .dialog { background: linear-gradient(transparent, rgba(23, 21, 26, .75) 30%); }
-.stage .dlg { box-shadow: 3px 4px 0 #17151a; }
-.dlg-face { background: var(--paper); border: 2px solid var(--ink); border-radius: 4px; }
+.room-wrap, .b-scene { background: var(--desk); border: 2.5px solid var(--ink); border-radius: var(--raw-r); box-shadow: 4px 5px 0 #110f14; padding: 0; }
+.battle.boss .b-scene { border-color: var(--ink); box-shadow: 4px 5px 0 #591d17; }
+.stage .dialog, .dialog { background: linear-gradient(transparent, rgba(21, 19, 24, .78) 30%); }
+.stage .dlg { box-shadow: 4px 5px 0 #110f14; }
+.dlg-face { background: var(--paper); border: 2.2px solid var(--ink); border-radius: var(--raw-r2); transform: rotate(-1.5deg); }
 .dlg-en { font-size: 1.15rem; }
 .taunt-line { color: var(--soft); }
 .stage.ambush { animation: ambush .7s ease-out 2; }
-@keyframes ambush { 0%, 100% { box-shadow: inset 0 0 0 0 rgba(217,80,63,0); } 40% { box-shadow: inset 0 0 0 6px rgba(217,80,63,.9); } }
+@keyframes ambush { 0%, 100% { box-shadow: inset 0 0 0 0 rgba(212,75,58,0); } 40% { box-shadow: inset 0 0 0 6px rgba(212,75,58,.9); } }
 
-/* Obsah panelů */
-.obj-word, .sheet .mini-card, .node, .exam-row, .journey li span { background: var(--paper); border: 2px solid var(--ink); color: var(--ink); }
+/* Obsah panelů a rozházené vystřižené kartičky písmen/slov */
+.obj-word, .sheet .mini-card, .node, .exam-row, .journey li span { background: var(--paper); border: 2.2px solid var(--ink); border-radius: var(--raw-r); color: var(--ink); }
 .obj-word.new { border-color: var(--red); box-shadow: inset 0 0 0 2px var(--gold); }
 .node.ok { border-color: var(--green); box-shadow: inset 0 0 0 2px var(--green); }
-.ep.cur { border-color: var(--ink); box-shadow: 3px 4px 0 #17151a, inset 0 0 0 3px var(--gold); }
-.ep.got { box-shadow: 3px 4px 0 #17151a, inset 0 0 0 3px var(--green); }
-.ep-badge { background: var(--paper); border: 2px solid var(--ink); }
+.ep.cur { border-color: var(--ink); box-shadow: 4px 5px 0 #110f14, inset 0 0 0 3px var(--gold); }
+.ep.got { box-shadow: 4px 5px 0 #110f14, inset 0 0 0 3px var(--green); }
+.ep-badge { background: var(--paper); border: 2px solid var(--ink); border-radius: var(--raw-r2); }
 .exam-box { border-color: var(--ink); }
 .exam-box.ready { border-color: var(--red); }
 .exam-row.total { border: 2px solid var(--ink); }
 .badge-big { border-color: var(--ink); }
-.feedback { border: 2px solid var(--ink); border-radius: 6px; box-shadow: 2px 3px 0 #17151a; color: var(--ink); --soft: #4a3e30; }
+.feedback { border: 2.5px solid var(--ink); border-radius: var(--raw-r2); box-shadow: 3px 4px 0 #110f14; color: var(--ink); --soft: #4a3e30; transform: rotate(-0.4deg); }
 .feedback.ok { background: #b9d394; }
 .feedback.no { background: #f2b0a4; }
-.ans input, input[type=time], input[type=text], textarea, select { background: var(--paper); color: var(--ink); border: 2px solid var(--ink); border-radius: 6px; }
-.ans input:focus { border-color: var(--ink); box-shadow: 0 0 0 3px var(--gold); outline: none; }
-.slots { border: 2px dashed var(--ink); background: rgba(246, 239, 224, .5); }
-.tile, .tok { background: var(--paper); color: var(--ink); border: 2px solid var(--ink); border-radius: 6px; box-shadow: 2px 2px 0 #17151a; font-weight: 400; }
+.ans input, input[type=time], input[type=text], textarea, select {
+  background: var(--paper); color: var(--ink);
+  border: 2.5px solid var(--ink); border-radius: var(--raw-r);
+  box-shadow: 2px 3px 0 #110f14;
+}
+.ans input:focus { border-color: var(--ink); box-shadow: 2px 3px 0 #110f14, 0 0 0 3px var(--gold); outline: none; }
+.slots { border: 2.5px dashed var(--ink); background: rgba(245, 237, 217, .55); border-radius: var(--raw-r2); }
+.tile, .tok {
+  background: var(--paper); color: var(--ink);
+  border: 2.3px solid var(--ink);
+  border-radius: var(--raw-r);
+  box-shadow: 2.5px 3.5px 0 #110f14;
+  font-weight: 400;
+  transition: transform .1s ease;
+}
+.tile { font-family: "Caveat Brush", "Patrick Hand", cursive; font-size: 1.2em; }
+.tile:nth-child(odd), .tok:nth-child(odd) { transform: rotate(-2deg); border-radius: var(--raw-r2); }
+.tile:nth-child(even), .tok:nth-child(even) { transform: rotate(1.6deg); }
+.tile:nth-child(3n), .tok:nth-child(3n) { transform: rotate(-1.2deg) translateY(1px); }
+.tile:nth-child(5n) { transform: rotate(2.4deg) translateY(-1px); }
 .tile.placed { background: var(--gold); color: var(--ink); }
 .tok.marked { background: #f2b0a4; border-color: var(--red); }
-.stats-row b { color: #a8521f; }
-.journey li.here { box-shadow: 3px 4px 0 #17151a, inset 0 0 0 3px var(--gold); }
+.stats-row b { color: #a84d1c; font-family: "Caveat Brush", cursive; font-size: 1.25em; }
+.journey li.here { box-shadow: 4px 5px 0 #110f14, inset 0 0 0 3px var(--gold); }
 .journey li.past span { background: var(--green); color: var(--paper); }
 .journey li.here span { background: var(--gold); color: var(--ink); }
-.w { border-bottom-color: rgba(29, 27, 32, .4); }
-.tabbar { background: rgba(44, 42, 49, .95); }
+.w { border-bottom-color: rgba(21, 19, 24, .45); }
+.tabbar { background: rgba(37, 35, 42, .96); }
 
 /* Kniha kouzel a hádanky */
-.mm-wrap { background: var(--parch); border: 2px solid var(--ink); border-radius: 6px; box-shadow: 3px 4px 0 #17151a; }
-.mm-card { border: 2px solid var(--ink); box-shadow: 3px 4px 0 #17151a, inset 6px 0 0 var(--c, var(--blue)); padding-left: 16px; }
-.mm-card > b { color: var(--ink); }
-.mm-card.hl { box-shadow: 3px 4px 0 #17151a, inset 6px 0 0 var(--c, var(--blue)), 0 0 0 3px var(--gold); }
-.mm-ex { border-top-color: rgba(29, 27, 32, .2); }
+.mm-wrap { background-color: var(--paper); background-image: var(--grid-bg); background-size: 20px 20px; border: 2.5px solid var(--ink); border-radius: var(--raw-r); box-shadow: 4px 5px 0 #110f14; }
+.mm-card { border: 2.2px solid var(--ink); box-shadow: 3px 4px 0 #110f14, inset 6px 0 0 var(--c, var(--blue)); padding-left: 16px; }
+.mm-card > b { color: var(--ink); font-family: "Caveat Brush", cursive; font-size: 1.15em; }
+.mm-card.hl { box-shadow: 3px 4px 0 #110f14, inset 6px 0 0 var(--c, var(--blue)), 0 0 0 3px var(--gold); }
+.mm-ex { border-top-color: rgba(21, 19, 24, .2); }
 .mm-note { color: var(--gold); }
-.ws-c, .lk-k, .cw-clue, .choice, .ch-w, .dg-line, .dt-fact, .ws-w { background: var(--paper); color: var(--ink); border: 2px solid var(--ink); font-family: "Patrick Hand", sans-serif; }
+.ws-c, .lk-k, .cw-clue, .choice, .ch-w, .dg-line, .dt-fact, .ws-w { background: var(--paper); color: var(--ink); border: 2.2px solid var(--ink); border-radius: var(--raw-r); font-family: "Patrick Hand", sans-serif; }
 .ws-c { font: 400 1.2rem "Patrick Hand", sans-serif; }
 .ws-c.sel, .cw-c.sel, .choice.sel, .cw-clue.on { background: var(--gold); border-color: var(--ink); }
 .ws-c.found, .ws-w.ok { background: var(--fc, #8fbf6a); color: var(--ink); border-color: var(--ink); }
 .ws-c.bad, .choice.bad, .lk-k.bad { background: #f2b0a4; color: var(--ink); }
 .choice.ok, .lk-k.ok, .cw-c.ok, .card-p.ok { background: #8fbf6a; color: var(--ink); border-color: var(--ink); }
 .cw-c { background: var(--paper); border: 2px solid var(--ink); font: 400 1.1rem "Patrick Hand", sans-serif; }
-.card-p { background: repeating-linear-gradient(45deg, var(--red) 0 6px, #c4463a 6px 12px); border: 2px solid var(--ink); box-shadow: 2px 3px 0 #17151a; color: var(--ink); }
+.card-p { background: repeating-linear-gradient(45deg, var(--red) 0 6px, #c04133 6px 12px); border: 2.2px solid var(--ink); border-radius: var(--raw-r2); box-shadow: 2.5px 3.5px 0 #110f14; color: var(--ink); }
 .card-p.up { background: var(--paper); }
 .tt-slots i, .lk-word i { font: 400 1.3rem "Patrick Hand", sans-serif; border-bottom-color: var(--gold); }
-.tt-well, .hn-field { background: var(--desk); border: 2px solid var(--ink); box-shadow: 3px 4px 0 #17151a; }
+.tt-well, .hn-field { background: var(--desk); border: 2.5px solid var(--ink); border-radius: var(--raw-r); box-shadow: 4px 5px 0 #110f14; }
 .tt-t { font: 400 1.3rem "Patrick Hand", sans-serif; background: var(--parch); color: var(--ink); border: 2px solid var(--ink); box-shadow: inset 0 -4px 0 var(--parch2); }
 .tt-t.hint { background: var(--gold); }
 .tt-row { font: 400 1.15rem "Patrick Hand", sans-serif; background: #55505c; color: var(--parch); border-top: 2px solid var(--ink); }
 .tt-bar .on { background: var(--gold); }
 .kt-time, .big-l { font-family: "Caveat Brush", cursive; color: var(--gold); }
-.br-s, .di-page { background: var(--paper); color: var(--ink); border: 2px solid var(--ink); }
+.br-s, .di-page { background: var(--paper); color: var(--ink); border: 2.2px solid var(--ink); border-radius: var(--raw-r); }
 .di-l small { font-family: "Patrick Hand", sans-serif; }
 .tr-w { background: var(--orange); border: 2px solid var(--ink); }
-.tf-card { background: var(--paper); border: 2px solid var(--ink); box-shadow: 3px 4px 0 #17151a; }
-.two .good { background: var(--green); color: var(--paper); border: 2px solid var(--ink); }
-.two .bad { background: var(--red); color: var(--paper); border: 2px solid var(--ink); }
-.hn-w { background: var(--paper); border: 2px solid var(--ink); color: var(--ink); }
+.tf-card { background-color: var(--paper); background-image: var(--grid-bg); background-size: 20px 20px; border: 2.5px solid var(--ink); border-radius: var(--raw-r); box-shadow: 4px 5px 0 #110f14; }
+.two .good { background: var(--green); color: var(--paper); border: 2.2px solid var(--ink); border-radius: var(--raw-r); }
+.two .bad { background: var(--red); color: var(--paper); border: 2.2px solid var(--ink); border-radius: var(--raw-r2); }
+.hn-w { background: var(--paper); border: 2px solid var(--ink); color: var(--ink); border-radius: var(--raw-r); }
 .hn-w.pop { background: #8fbf6a; }
 .hn-w.bad { background: var(--red); color: var(--paper); }
 
-/* Vývěska už je papírová, jen sjednotit obrys */
-.notice { border: 2px solid var(--ink); box-shadow: 3px 4px 0 #17151a; background: var(--paper); }
+/* Vývěska na čtverečkovaném papíru s lehkým šikmým přibitím */
+.notice { border: 2.5px solid var(--ink); border-radius: var(--raw-r); box-shadow: 4px 5px 0 #110f14; background-color: var(--paper); background-image: var(--grid-bg); background-size: 20px 20px; transform: rotate(-0.6deg); }
+.notice:nth-child(even) { transform: rotate(0.5deg); border-radius: var(--raw-r2); }
 .notice::before { background: var(--red); border-color: var(--ink); }
-.notice h3 { color: #8a2f26; font-size: 1.3rem; }
+.notice h3 { color: #8a2f26; font-size: 1.35rem; }
 
 /* Delší české významy se zalomí, nepřetečou */
-.qcard .word { font-size: 1.35rem; overflow-wrap: anywhere; }
+.qcard .word { font-size: 1.5rem; overflow-wrap: anywhere; }
 .qcard .sentence { overflow-wrap: anywhere; }
 
 /* Tarotová aréna: na vysokých displejích nepřerůstat */
 .battle .b-scene { max-height: min(46dvh, 420px); }
+
+/* ---------- Slovíčka (Sbírka tarotových karet + otáčecí karta + dril) ---------- */
+.toast, #toast { z-index: 120; }
+.vocab-stats { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.vocab-stats .soft, .flip-card .soft { color: #5c4e3e; }
+.vocab-filters { display: flex; flex-wrap: nowrap; gap: 7px; overflow-x: auto; padding: 4px 2px 10px; -webkit-overflow-scrolling: touch; }
+@media (min-width: 520px) { .vocab-filters { flex-wrap: wrap; overflow-x: visible; } }
+.vocab-chip {
+  flex: 0 0 auto; padding: 4px 11px; font-size: .95rem; cursor: pointer;
+  background: var(--parch); color: var(--ink); border: 2px solid var(--ink);
+  border-radius: var(--raw-r); box-shadow: 2px 2.5px 0 #110f14; white-space: nowrap;
+}
+.vocab-chip.on { background: var(--gold); font-weight: 700; transform: rotate(-1deg); }
+.vocab-chip .due-dot { display: inline-block; margin-left: 4px; padding: 0 6px; background: var(--red); color: #fff8ea; border-radius: 99px; font-size: .82rem; font-weight: 700; }
+
+.tarot-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 12px; margin: 12px 0 18px; }
+.tcard {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+  min-height: 158px; padding: 14px 6px 8px; cursor: pointer; text-align: center;
+  background-color: var(--paper); background-image: var(--grid-bg); background-size: 16px 16px;
+  color: var(--ink); border: 2.3px solid var(--ink); border-radius: 8px;
+  box-shadow: 3px 4px 0 #110f14; transition: transform .12s ease;
+}
+.tcard:nth-child(even) { transform: rotate(0.4deg); }
+.tcard:nth-child(odd) { transform: rotate(-0.45deg); }
+.tcard:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #110f14; }
+.tcard-num {
+  position: absolute; top: -9px; left: 50%; transform: translateX(-50%);
+  padding: 0 7px; font-size: .78rem; font-weight: 700; line-height: 1.3;
+  background: var(--paper); color: var(--ink); border: 1.8px solid var(--ink); border-radius: 4px;
+}
+.tcard-due {
+  position: absolute; top: -7px; right: -7px; width: 22px; height: 22px; border-radius: 50%;
+  background: var(--red); color: #fff8ea; border: 2px solid var(--ink);
+  font-weight: 700; font-size: .85rem; line-height: 18px; text-align: center;
+}
+.tcard-art {
+  width: 68px; height: 68px; display: flex; align-items: center; justify-content: center;
+  border-radius: 50%; border: 1.5px dashed rgba(21,19,24,.32); margin: 4px 0;
+  font-size: 2.15rem; background: rgba(245,237,217,.6);
+}
+.tcard-art img { width: 58px; height: 58px; object-fit: contain; display: block; }
+.tcard-en {
+  width: 100%; padding: 2px 4px; font-family: "Caveat Brush", "Patrick Hand", cursive;
+  font-size: 1rem; line-height: 1.15; letter-spacing: .01em;
+  background: var(--parch); border: 1.6px solid var(--ink); border-radius: 4px;
+  overflow-wrap: anywhere;
+}
+.tcard-stars { font-size: .78rem; letter-spacing: 1px; color: #c78b18; line-height: 1; margin-top: 2px; }
+.tcard-stars .off { color: rgba(21,19,24,.22); }
+
+.tcard.locked {
+  background-color: #1e1c23; background-image: none; color: #f5edd9; border-color: #110f14;
+}
+.tcard.locked .tcard-num {
+  background: #2c2933; color: #f5edd9; border-color: rgba(245,237,217,.45);
+}
+.tcard.locked .tcard-art { border-color: rgba(245,237,217,.38); background: none; font-family: "Caveat Brush", cursive; font-size: 2rem; color: #f5edd9; }
+.tcard.locked .tcard-art img { filter: invert(1) contrast(1.05); opacity: .82; }
+.tcard.locked .tcard-en { background: #2c2933; color: #e2d6be; border-color: rgba(245,237,217,.28); font-family: "Patrick Hand", sans-serif; font-size: .88rem; }
+
+/* Otáčecí velká karta (modal i dril) */
+.card-overlay {
+  position: fixed; inset: 0; z-index: 90; background: rgba(17,15,20,.76);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 16px; gap: 12px;
+}
+.flip-wrap { width: min(370px, 94vw); perspective: 1100px; }
+.flip-card {
+  position: relative; width: 100%; min-height: 416px;
+  background-color: var(--paper); background-image: var(--grid-bg); background-size: 20px 20px;
+  color: var(--ink); border: 3px solid var(--ink); border-radius: 14px;
+  box-shadow: 6px 8px 0 #110f14; padding: 30px 18px 20px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+  gap: 8px; cursor: pointer;
+}
+.flip-card .fc-badge {
+  position: absolute; top: -15px; left: 50%; transform: translateX(-50%);
+  padding: 1px 13px; background: var(--paper); color: var(--ink); border: 2.2px solid var(--ink);
+  border-radius: 6px; font-family: "Caveat Brush", "Patrick Hand", cursive; font-size: 1rem;
+  white-space: nowrap; max-width: calc(100% - 20px); overflow: hidden; text-overflow: ellipsis;
+}
+.flip-card .fc-art {
+  width: 132px; height: 132px; border-radius: 50%;
+  border: 2px dashed rgba(21,19,24,.32); background: rgba(250,246,236,.75);
+  display: flex; align-items: center; justify-content: center; font-size: 4.2rem;
+}
+.flip-card .fc-art img { width: 112px; height: 112px; object-fit: contain; }
+.flip-card .fc-en { font-family: "Caveat Brush", "Patrick Hand", cursive; font-size: 2.3rem; line-height: 1.08; margin: 4px 0 0; }
+.flip-card .fc-cs { font-family: "Caveat Brush", "Patrick Hand", cursive; font-size: 1.9rem; color: var(--red); margin: 0; }
+.flip-card .fc-pron {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 10px;
+  padding: 5px 12px; background: var(--parch); border: 2px solid var(--ink); border-radius: var(--raw-r);
+  font-size: 1rem;
+}
+.flip-card .fc-pron b { color: #151318; }
+.flip-card .fc-ex {
+  width: 100%; padding: 8px 10px; background: rgba(250,246,236,.85);
+  border-top: 1.8px solid var(--ink); border-bottom: 1.8px solid var(--ink);
+  font-size: 1rem;
+}
+.flip-card .fc-ex small { display: block; color: #5c4e3e; margin-top: 2px; }
+.flip-card .fc-mnemo {
+  width: 100%; padding: 8px 11px; text-align: left; font-size: .96rem; line-height: 1.35;
+  background: #f8e5a4; border: 2px solid var(--ink); border-radius: var(--raw-r2);
+}
+.flip-card .fc-sound { font-size: .95rem; color: #5c4e3e; font-style: italic; }
+.flip-card .fc-mastery { font-size: .95rem; color: #5c4e3e; }
+.flip-card .fc-mastery .stars { font-size: 1.15rem; color: #c78b18; letter-spacing: 2px; }
+.flip-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; width: min(380px, 94vw); }
+.flip-actions button { flex: 1 1 45%; min-width: 140px; padding: 8px 14px; font-size: 1.02em; white-space: nowrap; }
+.flip-hint { font-size: .9rem; color: #d8ccb4; }
+.animal-sheet-art { width: 72px; height: 72px; object-fit: contain; float: left; margin: 0 10px 4px 0; border: 2px solid var(--ink); border-radius: var(--raw-r); background: var(--paper); padding: 4px; }
+

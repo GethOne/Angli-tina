@@ -225,7 +225,7 @@
 
   // ---------- Pán času do bestiáře ----------
   if (window.DATA && window.DATA.bestiary) window.DATA.bestiary.push({
-    id: "timelord", en: "Lord of Time", cs: "Pán času", spr: "banshee", ep: 1, hp: 3, dmg: 1, tf: 0.75, boss: true, modes: ["type"],
+    id: "timelord", en: "Lord of Time", cs: "Pán času", spr: "timelord", ep: 1, hp: 3, dmg: 1, tf: 0.75, boss: true, modes: ["type"],
     lore: "He stole the hands of the tower clock. He makes time run fast, and he laughs when you are late.",
     loreCs: "Ukradl ručičky věžních hodin. Zrychluje čas a směje se, když nestíháš.",
     tip: "Zrychluje plamínek. Hodiny, data a věty s at / on / in.",
@@ -235,7 +235,7 @@
   // ---------- Hodinová věž na náměstí (prázdný dům u kašny) ----------
   const town = window.MAPS && window.MAPS.town;
   if (town) {
-    const b = town.buildings.find(x => x.x === 3 && x.y === 13); if (b) Object.assign(b, { sign: "CLOCK", roof: "blue", wall: "stone" });
+    const b = town.buildings.find(x => (x.x === 3 && x.y === 19) || (x.x === 3 && x.y === 13)); if (b) Object.assign(b, { sign: "CLOCK", roof: "blue", wall: "stone" });
     const o = town.objects.find(x => x.id === "houseDoor");
     if (o) { delete o.locked; delete o.lockedCs; Object.assign(o, { id: "clockDoor", en: "the Clock Tower", cs: "Hodinová věž", runTopic: "time", line: "Věžní hodiny stojí. Ručičky chybí." }); }
   }
@@ -250,9 +250,9 @@
       { who: "narrator", cs: "Tři síně: dny, měsíce, hodiny. Nahoře čeká Pán času. Když padneš, slova i krystaly ti zůstanou." }
     ],
     floors: [
-      { n: 1, name: "Síň dnů", stage: "poznat", stageCs: "poznáš slovo: výběr a poslech", modes: ["choose", "listen"], gen: ["dayAfter"], mon: "wisp", puzzles: ["daychain", "pairs"] },
-      { n: 2, name: "Síň měsíců", stage: "napsat", stageCs: "slovo napíšeš", modes: ["type", "dict", "anagram"], gen: ["date"], mon: "imp", puzzles: ["seasons", "words"] },
-      { n: 3, name: "Síň hodin", stage: "použít", stageCs: "použiješ ho ve větě s kouzlem at / on / in", modes: ["build", "fill", "type"], gen: ["clock", "build", "gap"], mon: "skeleton", puzzles: ["clockset"], spell: "atonin" }
+      { n: 1, name: "Síň dnů", stage: "poznat", stageCs: "poznáš slovo: výběr a poslech", modes: ["choose", "listen"], gen: ["dayAfter"], mon: "clockspider", puzzles: ["daychain", "pairs"] },
+      { n: 2, name: "Síň měsíců", stage: "napsat", stageCs: "slovo napíšeš", modes: ["type", "dict", "anagram"], gen: ["date"], mon: "hourglass", puzzles: ["seasons", "words"] },
+      { n: 3, name: "Síň hodin", stage: "použít", stageCs: "použiješ ho ve větě s kouzlem at / on / in", modes: ["build", "fill", "type"], gen: ["clock", "build", "gap"], mon: "pendulum", puzzles: ["clockset"], spell: "atonin" }
     ],
     words: (floor) => W.filter(w => w.floor === floor).map(w => w.id),
     gen: (name) => G[name](),

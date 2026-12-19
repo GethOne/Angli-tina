@@ -168,7 +168,7 @@
       const T = (window.TOPICS || {})[r.topic], F = T.floors[r.floor - 1];
       const startObjects = F.spell ? [{ id: "lib", spr: "bookshelf", run: { room: -2, type: "lib" }, en: "a small bookcase", cs: "knihovnička", line: "Knihovnička s jednou zářící knihou: kouzlo at / on / in." }] : [];
       const m = genFloor(r.seed, r.floor, 1, { name: `${T.place} · ${F.name}`, mon: F.mon, puzzles: F.puzzles, frozenNpc: (T.frozen[r.floor - 1] || {}).npc, startObjects,
-        bossLook: { spr: "banshee", en: T.boss, cs: T.boss, line: "Postava v plášti z ciferníků. Drží ukradené ručičky." } });
+        bossLook: { spr: T.bossType || "timelord", en: T.boss, cs: T.boss, line: "Postava v plášti z ciferníků. Drží ukradené ručičky." } });
       // věci s jiskrou: nová slova tohoto patra
       const fresh = T.words(r.floor).filter(w => !cards()[w]);
       m.objects.forEach(o => {

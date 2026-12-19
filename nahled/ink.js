@@ -4,9 +4,8 @@
 (function () {
   "use strict";
   const K = 4, T = 16, S = T * K; // rozlišení: 1 herní pixel = 4 skutečné
-  const INK = "#1d1b20", PAPER = "#f3ead6", PAPER2 = "#eadcbf", PAPER3 = "#dccaa6", RED = "#d9503f", GOLD = "#f2c03c", TEAL = "#7fb8c9", NIGHT = "#2f3a5c";
-  // barvy jako na kartě hrdiny: ploché výplně, tuš kolem
-  // Přísně podle černobílých návrhů: papír, tuš, jen červená, zlatá, tyrkysová voda a noční modř
+  const INK = "#151318", PAPER = "#f5edd9", PAPER2 = "#e9dbbc", PAPER3 = "#d8c49c", RED = "#d44b3a", GOLD = "#f0be38", TEAL = "#72a9ba", NIGHT = "#2f3a5c";
+  // Raw linoryt na čtverečkovaném papíru: krémový papír, černá tuš, střídmé bodové barvy
   const GREEN = PAPER, DKGREEN = INK, GRASS = PAPER, GRASS2 = PAPER2, BLUE = NIGHT, WATER = TEAL, ORANGE = GOLD, PURPLE = NIGHT,
     WOOD = PAPER2, WOOD2 = PAPER3, WOOD3 = INK, STONE = PAPER2, STONE2 = PAPER3, SAND = PAPER2, SKIN = PAPER, ROCK = "#cbbb98";
   let seed = 7;
@@ -16,39 +15,43 @@
   const f = v => (Math.round(v * 10) / 10).toString();
   let uidN = 0; const uid = () => "k" + (uidN++);
 
-  function wl(x1, y1, x2, y2, j = 0.6, bow = 0.015) {
+  function wl(x1, y1, x2, y2, j = 1.1, bow = 0.032) {
     const len = Math.hypot(x2 - x1, y2 - y1) || 1, b = bow * len * (R() * 2 - 1);
     const nx = -(y2 - y1) / len, ny = (x2 - x1) / len;
     const ax = x1 + rr(-j, j), ay = y1 + rr(-j, j), bx = x2 + rr(-j, j), by = y2 + rr(-j, j);
     return `M${f(ax)} ${f(ay)}Q${f((ax + bx) / 2 + nx * b)} ${f((ay + by) / 2 + ny * b)} ${f(bx)} ${f(by)}`;
   }
-  const L = (x1, y1, x2, y2, w = 2, c = INK, j = 0.6) => `<path d="${wl(x1, y1, x2, y2, j)}" stroke="${c}" stroke-width="${w}" fill="none" stroke-linecap="round"/>`;
+  const L = (x1, y1, x2, y2, w = 2.2, c = INK, j = 1.1) => `<path d="${wl(x1, y1, x2, y2, j)}" stroke="${c}" stroke-width="${w}" fill="none" stroke-linecap="round"/>`;
   // víc čar jednou cestou (rychlejší)
-  function LL(segs, w = 2, c = INK, j = 0.6) { if (!segs.length) return ""; return `<path d="${segs.map(s => wl(s[0], s[1], s[2], s[3], j)).join("")}" stroke="${c}" stroke-width="${w}" fill="none" stroke-linecap="round"/>`; }
-  const polyD = (pts, j = 0.5) => "M" + pts.map(p => f(p[0] + rr(-j, j)) + " " + f(p[1] + rr(-j, j))).join("L") + "Z";
+  function LL(segs, w = 2.2, c = INK, j = 1.1) { if (!segs.length) return ""; return `<path d="${segs.map(s => wl(s[0], s[1], s[2], s[3], j)).join("")}" stroke="${c}" stroke-width="${w}" fill="none" stroke-linecap="round"/>`; }
+  const polyD = (pts, j = 1.1, ox = 0, oy = 0) => "M" + pts.map(p => f(p[0] + ox + rr(-j, j)) + " " + f(p[1] + oy + rr(-j, j))).join("L") + "Z";
   function poly(pts, o = {}) {
-    const { fill = PAPER, stroke = INK, w = 2, over = 1.5 } = o;
-    let s = fill !== "none" ? `<path d="${polyD(pts)}" fill="${fill}"/>` : "";
+    const { fill = PAPER, stroke = INK, w = 2.2, over = 2.8, off = null, dbl = false } = o;
+    const jpts = pts.map(p => [p[0] + rr(-1.1, 1.1), p[1] + rr(-1.1, 1.1)]);
+    const ox = off ? off[0] : 0, oy = off ? off[1] : 0;
+    let s = fill !== "none" ? `<path d="${polyD(jpts, 0.5, ox, oy)}" fill="${fill}"/>` : "";
     if (stroke) {
-      const segs = [];
-      for (let i = 0; i < pts.length; i++) {
-        const a = pts[i], b = pts[(i + 1) % pts.length];
+      const segs = [], segs2 = [];
+      for (let i = 0; i < jpts.length; i++) {
+        const a = jpts[i], b = jpts[(i + 1) % jpts.length];
         const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / len, uy = (b[1] - a[1]) / len;
         const o1 = rr(0, over), o2 = rr(0, over);
         segs.push([a[0] - ux * o1, a[1] - uy * o1, b[0] + ux * o2, b[1] + uy * o2]);
+        if (dbl) { const p1 = rr(0, over * 0.8), p2 = rr(0, over * 0.8); segs2.push([a[0] - ux * p1, a[1] - uy * p1, b[0] + ux * p2, b[1] + uy * p2]); }
       }
-      s += LL(segs, w, stroke);
+      s += LL(segs, w, stroke, 1.1);
+      if (dbl) s += LL(segs2, w * 0.58, stroke, 1.5);
     }
     return s;
   }
   const rect = (x, y, w, h, o) => poly([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], o);
-  function blobD(cx, cy, rx, ry, jit = 0.06, n = 16) {
+  function blobD(cx, cy, rx, ry, jit = 0.11, n = 14) {
     const pts = []; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, k = 1 + rr(-jit, jit); pts.push([cx + Math.cos(a) * rx * k, cy + Math.sin(a) * ry * k]); }
     let d = `M${f((pts[0][0] + pts[n - 1][0]) / 2)} ${f((pts[0][1] + pts[n - 1][1]) / 2)}`;
     for (let i = 0; i < n; i++) { const p = pts[i], q = pts[(i + 1) % n]; d += `Q${f(p[0])} ${f(p[1])} ${f((p[0] + q[0]) / 2)} ${f((p[1] + q[1]) / 2)}`; }
     return d + "Z";
   }
-  const blob = (cx, cy, rx, ry, o = {}) => { const { fill = PAPER, stroke = INK, w = 2, jit = 0.06 } = o; return `<path d="${blobD(cx, cy, rx, ry, jit)}" fill="${fill}" stroke="${stroke || "none"}" stroke-width="${w}"/>`; };
+  const blob = (cx, cy, rx, ry, o = {}) => { const { fill = PAPER, stroke = INK, w = 2.2, jit = 0.11, n = 14 } = o; return `<path d="${blobD(cx, cy, rx, ry, jit, n)}" fill="${fill}" stroke="${stroke || "none"}" stroke-width="${w}"/>`; };
   const dot = (x, y, r = 1, c = INK) => `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="${c}"/>`;
   // úsečka oříznutá obdélníkem (Liang–Barsky)
   function clipSeg(x1, y1, x2, y2, rx, ry, rw, rh) {
@@ -83,136 +86,7 @@
     const x = Math.min(...xs), y = Math.min(...ys);
     return `<clipPath id="${id}"><path d="${polyD(pts, 0)}"/></clipPath><g clip-path="url(#${id})">${hatchRect(x, y, Math.max(...xs) - x, Math.max(...ys) - y, ang, gap, lw, c)}</g>`;
   }
-  // ---------- Siluety (sada tvarů) ----------
-  const Kc = '#141216', Wc = '#f6efe0', Rc = '#e5483a';
-  const B = d => `<path d="${d}" fill="${Kc}"/>`;
-  const Wt = d => `<path d="${d}" fill="${Wc}"/>`;
-  const st = (d, w = 6, c = Kc) => `<path d="${d}" stroke="${c}" stroke-width="${w}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
-  const El = (cx, cy, rx, ry) => `M${cx - rx} ${cy}a${rx} ${ry} 0 1 0 ${2 * rx} 0a${rx} ${ry} 0 1 0 ${-2 * rx} 0Z`;
-  const ey = (x, y, r = 4, px = 0, py = 0) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${Wc}"/><circle cx="${x + px}" cy="${y + py}" r="${r * .45}" fill="#000001"/>`;
-  const wd = (x, y, r = 1.6) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${Wc}"/>`;
-  const teeth = (x, y, w, n, h = 6, up = 1) => { let d = `M${x} ${y}`; for (let i = 0; i < n; i++) d += `l${w / n / 2} ${h * up}l${w / n / 2} ${-h * up}`; return Wt(d + 'Z'); };
-  const dots = (pts, r = 1.8) => pts.map(([x, y]) => wd(x, y, r)).join('');
-  const legs = (x1, x2, top = -40, w = 7) => st(`M${x1} ${top}L${x1 - 1} -2M${x2} ${top}L${x2 + 1} -2`, w) + B(`M${x1 - 6} 0q0 -6 6 -6q4 0 4 6zM${x2 - 4} 0q0 -6 6 -6q6 0 6 6z`);
-  
-  const PEOPLE = [
-    ['a brave hero', 'odvážný hrdina', () =>
-      B('M-26 -100L-34 -30L30 -30L22 -100Z') + B(El(-24, -80, 14, 20)) + B(El(-24, -104, 12, 7)) + legs(-8, 8, -36) +
-      B('M-18 -100Q-22 -60 -18 -34L18 -34Q22 -60 18 -100Q0 -106 -18 -100Z') + Wt('M-18 -54h36v4h-36z') + st('M-18 -94L-30 -64L-24 -48', 7) +
-      st('M18 -94L30 -110L34 -122', 7) + B('M32 -126L36 -168L40 -126Z') + st('M26 -126h18', 4) +
-      B(El(0, -122, 17, 18)) + B('M-24 -128Q0 -150 24 -128Q0 -134 -24 -128Z') + B('M-14 -136Q0 -156 16 -136Z') + st('M10 -146q14 -18 28 -16', 3) +
-      ey(-6, -120, 3.4, 1, 0) + ey(7, -120, 3.4, 1, 0) + st('M-11 -126l7 2M12 -126l-7 2', 2, Wc)],
-    ['a curious heroine', 'zvědavá hrdinka', () =>
-      legs(-7, 8, -30) + B('M-12 -112Q-34 -60 -28 -26L28 -26Q32 -60 14 -112Z') + B('M-20 -112Q-22 -150 2 -150Q24 -148 20 -112Q22 -96 10 -94L-12 -94Q-24 -98 -20 -112Z') +
-      B(El(22, -54, 12, 10)) + st('M-14 -106L26 -60', 3, Wc) + st('M-18 -100L-38 -80L-40 -64', 7) + B('M-48 -62h16v20h-16z') + `<circle cx="-40" cy="-52" r="5" fill="#f2c03c"/>` + st('M-50 -48l-6 2M-30 -48l6 2M-40 -38v6', 1.6, Wc) +
-      ey(-6, -120, 5.5, 1, -1) + ey(8, -120, 5.5, 1, -1) + wd(1, -106, 2)],
-    ['a calm healer', 'klidná léčitelka Elin', () =>
-      B('M-16 -112Q-30 -50 -26 -2L26 -2Q30 -50 16 -112Q0 -118 -16 -112Z') + B(El(0, -126, 15, 16)) + B('M-16 -126Q-20 -146 0 -146Q20 -146 16 -126L18 -100L-18 -100Z') +
-      st('M16 -104L30 -84L22 -70', 7) + st('M22 -70l14 -40M22 -70l24 -30M22 -70l6 -46M22 -70l28 -14', 3) +
-      dots([[36, -112], [47, -101], [28, -118], [51, -85]], 2.6) + st('M38 -100l6 2M30 -96l-4 -4M44 -82l2 -6', 2) + st('M-8 -126q3 2 6 0M3 -126q3 2 6 0', 1.8, Wc) + st('M-3 -116q3 2 6 0', 1.6, Wc) +
-      dots([[-14, -30], [-6, -22], [6, -28], [14, -20], [-10, -12], [10, -10]], 1.5)],
-    ['a cheerful innkeeper', 'veselá hostinská Mara', () =>
-      legs(-10, 10, -14, 8) + B('M-18 -84Q-42 -40 -34 -10L34 -10Q42 -40 18 -84Q0 -92 -18 -84Z') +
-      Wt('M-14 -66Q-22 -34 -18 -14L18 -14Q22 -34 14 -66Z') + B('M-10 -56Q-14 -34 -12 -20L12 -20Q14 -34 10 -56Z') + dots([[-4, -48], [4, -40], [-4, -32], [4, -24]], 1.6) +
-      st('M-20 -78L-34 -56L-22 -44', 8) + st('M20 -78L36 -86L40 -98', 8) + B('M32 -118h18v22h-18z') + st('M50 -114q8 2 6 9q-2 6 -6 6', 3) + Wt('M34 -118q8 -6 14 0z') +
-      B(El(0, -102, 20, 19)) + B(El(0, -128, 10, 9)) + st('M-11 -104q4 -4 8 0M3 -104q4 -4 8 0', 2, Wc) + Wt('M-7 -94q7 9 14 0z')],
-    ['a nervous guard', 'nervózní strážný', () =>
-      legs(-9, 9, -40) + st('M-12 -14l-6 4M-12 -6l-6 -2M14 -14l6 4M14 -6l6 -2', 1.6) + B('M-18 -94Q-24 -64 -22 -40L22 -40Q24 -64 18 -94Q0 -100 -18 -94Z') +
-      st('M-38 -168L-36 -2', 4) + B('M-38 -186l-6 18h12z') + st('M-18 -88L-30 -74L-38 -84', 7) +
-      B('M14 -86l26 0l-2 28q-10 16 -22 0z') + `<path d="M26 -80v26M16 -72h20" stroke="${Wc}" stroke-width="2"/>` + st('M18 -88L22 -70', 7) +
-      B(El(0, -114, 16, 17)) + B('M-26 -118Q-26 -150 0 -150Q26 -150 26 -118Z') + B('M-30 -118h60l-4 6h-52z') +
-      ey(-6, -108, 5.5, 0, -2) + ey(7, -108, 5.5, 0, -2) + teeth(-7, -98, 14, 4, 3) + `<path d="M22 -136q-3 5 0 7q3 -2 0 -7zM-24 -110q-3 5 0 7q3 -2 0 -7z" fill="${Wc}"/>`],
-    ['a playful boy', 'hravý kluk Tom', () =>
-      st('M-6 -34L-20 -20L-26 -6M6 -34L18 -16L30 -16', 7) + B('M-14 -70Q-18 -50 -14 -32L14 -32Q18 -50 14 -70Q0 -74 -14 -70Z') +
-      st('M-12 -66L-30 -74L-38 -88M12 -66L28 -82L32 -100', 6) + st('M30 -100l-6 -12M30 -100l8 -10', 3) + st('M24 -112q6 6 14 2', 1.4) +
-      B(El(0, -88, 17, 17)) + B('M-18 -94l-4 -14l8 6l2 -12l6 10l4 -12l4 12l6 -10l2 12l8 -4l-4 14z') +
-      `<path d="M-6 -90q2 -4 4 0M4 -90q2 -4 4 0" stroke="${Wc}" stroke-width="2" fill="none"/>` + Wt('M-8 -82q8 12 16 0z') + st('M-34 -40l-8 -2M-32 -30l-8 2', 1.6)],
-    ['a wise elder', 'moudrý stařec Bren', () =>
-      st('M30 -90L34 -2', 4) + st('M24 -94q6 -10 12 0', 4) + legs(-8, 10, -12) + B('M-16 -98Q-36 -60 -26 -8L26 -8Q30 -52 18 -90Q0 -104 -16 -98Z') +
-      st('M16 -86L26 -76L30 -86', 7) + B(El(-6, -106, 16, 16)) + B('M-24 -112Q-24 -138 2 -140Q20 -126 12 -110Z') +
-      Wt('M-20 -102Q-12 -98 -6 -100Q2 -98 8 -102Q10 -78 -6 -60Q-22 -78 -20 -102Z') + st('M-12 -96v18M-6 -98v26M0 -96v18', 1, Kc) +
-      st('M-15 -110q3 2 6 0M-2 -110q3 2 6 0', 1.8, Wc) + st('M-17 -116l7 1M-1 -116l7 -1', 2.4, Wc)],
-    ['a strong blacksmith', 'silná kovářka Hilda', () =>
-      legs(-11, 11, -40, 9) + B('M-24 -98Q-30 -66 -26 -40L26 -40Q30 -66 24 -98Q0 -104 -24 -98Z') +
-      Wt('M-16 -84Q-20 -54 -18 -42L18 -42Q20 -54 16 -84Z') + B('M-12 -78Q-14 -56 -12 -46L12 -46Q14 -56 12 -78Z') + st('M-16 -84l-4 -12M16 -84l4 -12', 2, Wc) +
-      st('M-24 -92L-40 -70L-26 -56', 12) + st('M24 -92L42 -80L44 -104', 12) + st('M44 -100L46 -140', 5) + B('M30 -154h32v16h-32z') +
-      B(El(0, -120, 18, 18)) + B('M-20 -124Q-20 -144 0 -144Q20 -144 20 -124Z') + B('M18 -138l14 -6l-4 10l6 6l-14 -2z') +
-      ey(-7, -118, 3.6, 0, 0) + ey(7, -118, 3.6, 0, 0) + st('M-12 -125l8 2M12 -125l-8 2', 2, Wc) + st('M-5 -108q5 3 10 0', 2, Wc) + dots([[-6, -66], [4, -60], [-2, -52]], 1.5)]
-  ];
-  
-  const MONS = [
-    ['a hungry rat', 'hladová krysa', () =>
-      st('M-14 -6q-34 4 -32 -22q2 -18 -16 -20', 4) + legs(-8, 9, -16, 6) + B('M-20 -14Q-28 -64 0 -74Q28 -64 20 -14Q0 -6 -20 -14Z') +
-      st('M-16 -58L-6 -44M16 -58L6 -44', 6) + B(El(-15, -102, 9, 10)) + B(El(15, -102, 9, 10)) + B('M-20 -78Q-22 -104 0 -104Q22 -104 20 -78Q10 -66 0 -60Q-10 -66 -20 -78Z') +
-      ey(-7, -88, 4.4, 1, 1) + ey(7, -88, 4.4, 1, 1) + Wt('M-5 -68h10v8h-10z') + `<path d="M3 -60q0 10 -2 14" stroke="${Wc}" stroke-width="2" fill="none"/>` + st('M-10 -74l-14 -2M-10 -72l-14 4M10 -74l14 -2M10 -72l14 4', 1.2) +
-      dots([[-8, -44], [0, -36], [8, -44], [-6, -26], [6, -26], [0, -50]], 1.6) + st('M26 -52q6 -4 0 -8q6 -4 0 -8', 1.6)],
-    ['a shy wisp', 'plachá bludička', () =>
-      `<path d="${El(0, 2, 16, 3)}" fill="${Kc}" opacity=".5"/>` + B('M0 -134Q32 -100 26 -62Q22 -34 0 -32Q-22 -34 -26 -62Q-30 -94 -10 -116Q-8 -100 0 -98Q-6 -118 0 -134Z') +
-      ey(-7, -70, 4.6, 2, 1) + ey(8, -70, 4.6, 2, 1) + st('M-20 -58L-10 -64M20 -58L10 -66', 6) + st('M-3 -54q3 -2 6 0', 1.8, Wc) +
-      dots([[-12, -96], [10, -106], [-4, -116], [14, -84]], 1.6) + st('M32 -110l3 -8l3 8M-36 -84q-6 -6 0 -12', 1.6)],
-    ['a grumpy imp', 'mrzutý čertík', () =>
-      B('M-10 -72Q-46 -96 -50 -60Q-40 -68 -34 -56Q-26 -66 -14 -56Z') + B('M10 -72Q46 -96 50 -60Q40 -68 34 -56Q26 -66 14 -56Z') +
-      st('M10 -20q30 6 26 -20', 3) + B('M32 -44l10 -4l-4 10z') + legs(-7, 8, -30, 6) + B('M-14 -74Q-20 -46 -14 -28L14 -28Q20 -46 14 -74Q0 -78 -14 -74Z') +
-      st('M-14 -62L8 -52M14 -62L-8 -50', 6) + B(El(0, -90, 17, 17)) + B('M-12 -102q-8 -10 -4 -22q4 10 10 14zM12 -102q8 -10 4 -22q-4 10 -10 14z') +
-      B('M-18 -94l-12 -6l10 -2zM18 -94l12 -6l-10 -2z') + ey(-7, -90, 4, 0, 1) + ey(7, -90, 4, 0, 1) + st('M-13 -98l9 4M13 -98l-9 4', 2.4, Wc) + st('M-5 -79q5 -4 10 0', 2, Wc)],
-    ['a greedy goblin', 'hrabivý goblin', () =>
-      legs(-8, 10, -32, 7) + B('M-18 -70Q-30 -44 -20 -30L20 -30Q28 -44 18 -70Q0 -76 -18 -70Z') + B('M-20 -32l4 8l4 -8l4 8l4 -8l4 8l4 -8l4 8l4 -8l4 8z') +
-      B('M10 -54Q42 -58 38 -28Q34 -14 14 -20Q6 -36 10 -54Z') + st('M14 -52q8 -10 16 0', 2, Wc) + `<text x="18" y="-26" font-family="Patrick Hand" font-size="16" fill="${Wc}">$</text>` +
-      st('M-18 -64L-24 -46L-4 -44M18 -62L22 -48', 6) + B('M-18 -98l-30 -10l14 22zM18 -98l30 -10l-14 22z') + B(El(0, -94, 20, 20)) + B('M4 -92l28 10l-24 0z') +
-      ey(-7, -98, 4.4, 2, 0) + ey(8, -98, 4.4, 2, 0) + st('M-13 -106l9 4M14 -106l-9 4', 2.2, Wc) + teeth(-10, -82, 16, 4, 4, 1)],
-    ['a tired skeleton', 'unavený kostlivec', () =>
-      legs(-7, 7, -40, 6) + B('M-16 -88Q-20 -66 -14 -42L14 -42Q20 -66 16 -88Q0 -94 -16 -88Z') +
-      [0, 1, 2, 3].map(i => st(`M-12 ${-82 + i * 9}q12 5 24 0`, 2.2, Wc)).join('') + st('M0 -88V-44', 2.2, Wc) + st('M-6 -30h0M6 -30h0M-7 -16h0M7 -16h0', 3, Wc) +
-      st('M-16 -84L-28 -64L-24 -48M16 -84L28 -104L18 -124', 6) + st('M-28 -64L-24 -48M28 -104L18 -124', 1.6, Wc) +
-      B('M-17 -114Q-18 -134 0 -134Q18 -134 17 -114Q16 -100 8 -96L-8 -96Q-16 -100 -17 -114Z') +
-      Wt(El(-7, -116, 5, 5)) + Wt(El(7, -116, 5, 5)) + `<path d="M-12 -116h10M2 -116h10" stroke="${Kc}" stroke-width="2.4"/>` + Wt(El(0, -102, 4, 5)) +
-      `<text x="22" y="-132" font-family="Caveat Brush" font-size="16" fill="${Kc}">z z</text>`],
-    ['a jealous mimic', 'žárlivý mimik', () =>
-      legs(-18, 18, -14, 5) + B('M-34 -50h68v38h-68z') + `<path d="M-34 -38h68M-34 -24h68" stroke="${Wc}" stroke-width="1.4"/>` + Wt('M-6 -46h12v12h-12z') +
-      B('M-36 -58Q-34 -90 0 -92Q34 -90 36 -58Z') + teeth(-32, -58, 64, 8, 9, 1) + teeth(-32, -50, 64, 8, -8, 1) +
-      `<path d="M2 -50q18 8 12 26q-4 10 -14 4q8 -4 4 -14q-2 -8 -2 -16z" fill="${Rc}" stroke="${Kc}" stroke-width="2"/>` +
-      ey(-12, -76, 5.2, 0, 1) + ey(12, -76, 5.2, 0, 1) + st('M-20 -84l12 4M20 -84l-12 4', 2.6, Wc) + st('M40 -70l8 -2M40 -60l8 2', 1.6)],
-    ['a lonely wolf', 'osamělý vlk', () =>
-      st('M28 -40q24 -4 30 -26', 9) + st('M-24 -36L-26 -2M-12 -34L-12 -2M20 -36L22 -2M30 -38L34 -4', 6) +
-      B('M-30 -64Q-34 -38 -22 -32L34 -32Q42 -50 34 -64Q0 -72 -30 -64Z') + B('M-44 -88l-4 -18l12 10zM-28 -92l2 -18l8 14z') +
-      B('M-30 -60Q-44 -66 -48 -84Q-46 -96 -30 -96Q-18 -90 -16 -74Z') + B('M-46 -82q-14 4 -18 10q8 4 18 -2z') +
-      ey(-36, -84, 3.8, -1, 2) + `<path d="M-38 -77q-3 5 0 7q3 -2 0 -7z" fill="${Wc}"/>` + dots([[-6, -52], [6, -56], [18, -50], [0, -42], [14, -40]], 1.4)],
-    ['a sad banshee', 'smutná banshee', () =>
-      `<path d="${El(0, 2, 20, 3.5)}" fill="${Kc}" opacity=".5"/>` +
-      B('M-24 -100Q-36 -50 -30 -20Q-22 -30 -16 -16Q-8 -28 0 -14Q8 -28 16 -16Q22 -30 30 -20Q36 -50 24 -100Z') +
-      B('M-22 -110Q-46 -126 -26 -150Q0 -168 26 -150Q48 -126 22 -110Q30 -70 46 -48Q14 -60 14 -96L-14 -96Q-14 -60 -46 -48Q-30 -70 -22 -110Z') +
-      `<path d="M-30 -80q-10 10 -4 22M32 -84q12 10 6 24M-38 -110q-12 6 -10 18" stroke="${Kc}" stroke-width="3" fill="none"/>` +
-      ey(-6, -128, 3.4, 0, 1) + ey(7, -128, 3.4, 0, 1) + st('M-11 -134l6 -3M12 -134l-6 -3', 2, Wc) + Wt(El(0, -114, 4, 6)) +
-      `<path d="M-6 -122q-3 6 0 8q3 -2 0 -8z" fill="${Wc}"/>` + st('M-14 -100L-26 -112L-14 -124', 6)],
-    ['an anxious doppelganger', 'úzkostný dvojník', () =>
-      B('M-34 -6Q-40 -60 -30 -100Q-24 -124 -10 -116Q0 -110 10 -116Q24 -124 30 -100Q40 -60 34 -6Q14 2 0 -6Q-14 2 -34 -6Z') +
-      ey(-24, -96, 4.4, 0, -1) + ey(-12, -96, 4.4, 0, -1) + ey(12, -96, 4.4, 0, -1) + ey(24, -96, 4.4, 0, -1) +
-      teeth(-24, -82, 12, 3, 3) + teeth(12, -82, 12, 3, 3) + st('M-10 -60q10 10 20 0', 7) + st('M-12 -60l4 -6M12 -60l-4 -6', 2, Wc) +
-      `<path d="M-40 -110q-3 5 0 7q3 -2 0 -7zM40 -112q-3 5 0 7q3 -2 0 -7zM-44 -94q-3 5 0 7q3 -2 0 -7z" fill="${Kc}"/>` + st('M-38 -40l-8 -2M38 -40l8 -2', 1.6)],
-    ['a proud rat king', 'pyšný Krysí král', () =>
-      st('M-30 -8q-40 0 -36 -26', 4) + B('M-38 -24Q-48 -100 0 -106Q48 -100 38 -24Q0 -14 -38 -24Z') + `<path d="M-36 -26Q-46 -96 -8 -104" stroke="${Rc}" stroke-width="6" fill="none"/>` +
-      legs(-14, 14, -18, 8) + st('M-24 -66L-36 -46L-24 -40M24 -66L36 -46L24 -40', 8) + B(El(-18, -120, 10, 11)) + B(El(18, -120, 10, 11)) +
-      B('M-22 -96Q-26 -126 0 -126Q26 -126 22 -96Q12 -80 0 -76Q-10 -80 -22 -96Z') + st('M-12 -106q4 -3 8 0M4 -106q4 -3 8 0', 2, Wc) +
-      st('M-8 -86l-16 -2M-8 -84l-16 4M8 -86l16 -2M8 -84l16 4', 1.2) + `<path d="M-16 -126l-2 -18l8 8l10 -14l10 14l8 -8l-2 18z" fill="#f2c03c" stroke="${Kc}" stroke-width="2"/>` +
-      dots([[0, -60], [0, -48], [0, -36]], 2.2)],
-    ['an angry goblin chief', 'vzteklý goblinní náčelník', () =>
-      legs(-14, 14, -40, 11) + B('M-30 -92Q-42 -56 -28 -36L28 -36Q42 -56 30 -92Q0 -102 -30 -92Z') + B('M-30 -40l5 10l5 -10l5 10l5 -10l5 10l5 -10l5 10l5 -10l5 10l5 -10l5 10z') +
-      st('M-30 -86L-44 -100L-48 -116', 10) + B('M-54 -112l-4 -48q8 -8 16 0l-4 48z') + dots([[-56, -150], [-46, -142], [-52, -132]], 2) + st('M-60 -158l-6 -4M-42 -160l6 -6M-62 -138l-6 0', 3) +
-      st('M30 -86L44 -60L36 -46', 10) + B('M-26 -118l-28 -10l14 22zM26 -118l28 -10l-14 22z') + B(El(0, -114, 25, 23)) +
-      `<path d="M-20 -130l2 -16l7 10l3 -14l8 12l8 -12l3 14l7 -10l2 16z" fill="${Wc}" stroke="${Kc}" stroke-width="2.4"/>` +
-      ey(-10, -118, 5, -1, 0) + ey(10, -118, 5, -1, 0) + st('M-18 -127l12 5M18 -127l-12 5', 2.8, Wc) + `<path d="M-14 -102q14 14 28 0z" fill="${Rc}"/>` + teeth(-14, -102, 28, 5, 5, 1) +
-      st('M34 -136q6 -6 12 -2M38 -126q8 -4 12 2', 2)],
-    ['a cold frost dragon', 'chladný drak Mráz', () =>
-      st('M20 -24q40 4 42 -24q0 -16 -16 -16q-10 0 -8 10', 8) + B('M44 -44l12 -4l-4 10z') +
-      B('M-12 -96Q-60 -132 -66 -84Q-52 -92 -46 -76Q-36 -88 -24 -72Z') + B('M12 -96Q60 -132 66 -84Q52 -92 46 -76Q36 -88 24 -72Z') +
-      `<path d="M-60 -92l18 4M-52 -104l14 12M60 -92l-18 4M52 -104l-14 12" stroke="${Wc}" stroke-width="1.4"/>` +
-      legs(-14, 14, -30, 10) + B('M-28 -80Q-40 -40 -22 -22Q0 -14 22 -22Q40 -40 28 -80Q0 -94 -28 -80Z') +
-      [0, 1, 2, 3].map(i => st(`M-12 ${-66 + i * 10}q12 4 24 0`, 1.6, Wc)).join('') + st('M-26 -66L-34 -46M26 -66L34 -46', 7) +
-      B('M-14 -116l-8 -18l14 12zM14 -116l8 -18l-14 12z') + B('M-24 -100Q-26 -126 0 -126Q26 -126 24 -100Q28 -86 16 -80Q0 -76 -16 -80Q-28 -86 -24 -100Z') +
-      ey(-9, -106, 4.4, -1, 2) + ey(9, -106, 4.4, -1, 2) + st('M-14 -114l8 3M14 -114l-8 3', 2.2, Wc) + teeth(-8, -86, 16, 4, 3, 1) +
-      `<path d="M-26 -90c-10 -4 -18 4 -28 0c4 8 -6 14 -14 12" stroke="${Wc}" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M-26 -90c-10 -4 -18 4 -28 0c4 8 -6 14 -14 12" stroke="${Kc}" stroke-width="1.4" fill="none" stroke-dasharray="3 4"/>` +
-      [[-50, -140], [48, -148], [58, -116]].map(([x, y]) => st(`M${x - 5} ${y}h10M${x} ${y - 5}v10M${x - 3.5} ${y - 3.5}l7 7M${x + 3.5} ${y - 3.5}l-7 7`, 1.6)).join('')]
-  ];
+  // Postavy a příšery se načítají jako linorytové PNG sprity ze složky sprites/.
 
   // ---------- SVG → plátno ----------
   const pending = [];
@@ -230,42 +104,114 @@
   }
   const fontsReady = (document.fonts && document.fonts.load) ? Promise.all([document.fonts.load('40px "Caveat Brush"'), document.fonts.load('20px "Patrick Hand"')]).catch(() => {}) : Promise.resolve();
 
-  // ---------- Postavy (siluety) ----------
-  const LOOK_IDX = { hero: 1, villager: 0, elin: 2, mara: 3, guard: 4, tom: 5, oldman: 6, smith: 7 };
-  // barevné siluety s tušovým obrysem (jako portrét na kartě hrdiny)
-  // postavy a příšery: černé siluety s bílýma očima (jako v návrhu siluet)
-  const PCOL = PEOPLE.map(() => Kc), MCOL = MONS.map(() => Kc);
-  const OUTLINE = `<filter id="ol" x="-20%" y="-20%" width="140%" height="140%"><feMorphology in="SourceAlpha" operator="dilate" radius="3.2" result="d"/><feFlood flood-color="${INK}"/><feComposite in2="d" operator="in" result="o"/><feMerge><feMergeNode in="o"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
-  const tint = (svg, col) => svg.split(`"${Kc}"`).join(`"${col}"`).split('"#000001"').join(`"${INK}"`);
-  const peopleSvg = PEOPLE.map((p, i) => tint(p[2](), PCOL[i]));
-  const backSvg = peopleSvg.map((s, i) => [`fill="${Wc}"`, `stroke="${Wc}"`, `fill="${INK}"`].reduce((a, k) => a.split(k).join(k.replace(/"#\w+"/, `"${PCOL[i]}"`)), s));
+  // ---------- Linorytové sprity postav a příšer (PNG z nahled/sprites/) ----------
+  const imgCache = {};
+  function loadImg(url) {
+    if (imgCache[url]) return imgCache[url];
+    const img = new Image();
+    img.ready = new Promise(res => { img.onload = () => res(img); img.onerror = () => res(null); });
+    img.src = url;
+    pending.push(img.ready);
+    return (imgCache[url] = img);
+  }
+  function pngCanvas(url, w, h, drawFn) {
+    const c = document.createElement("canvas"); c.width = w; c.height = h;
+    const img = loadImg(url);
+    const paint = () => {
+      if (!img.complete || !img.naturalWidth) return;
+      const g = c.getContext("2d");
+      g.clearRect(0, 0, w, h);
+      g.imageSmoothingEnabled = true;
+      g.imageSmoothingQuality = "high";
+      if (drawFn) drawFn(g, img, w, h); else g.drawImage(img, 0, 0, w, h);
+    };
+    paint();
+    c.inkReady = img.ready.then(() => { paint(); return c; });
+    pending.push(c.inkReady);
+    return c;
+  }
+
+  // ---------- Postavy (linoryt) ----------
+  const CHAR_FILE = {
+    hero: "sprites/char_hero.png",
+    villager: "sprites/char_villager.png",
+    elin: "sprites/char_elin.png",
+    mara: "sprites/char_mara.png",
+    guard: "sprites/char_guard.png",
+    tom: "sprites/char_tom.png",
+    oldman: "sprites/char_oldman.png",
+    smith: "sprites/char_smith.png"
+  };
   const charCache = {};
   function charSprite(look, dir, frame) {
     const key = look + dir + (frame || 0);
     if (charCache[key]) return charCache[key];
-    const i = LOOK_IDX[look] != null ? LOOK_IDX[look] : 1;
-    const body = dir === "up" ? backSvg[i] : peopleSvg[i];
-    const tilt = frame === 1 ? -5 : frame === 3 ? 5 : 0, flip = dir === "right" ? -1 : 1;
-    const g = `<g transform="scale(${flip},1) rotate(${tilt})">${body}</g>`;
-    return (charCache[key] = svgCanvas(16 * K * 2, 24 * K * 2, "-64 -186 128 192", g));
+    const url = CHAR_FILE[look] || CHAR_FILE.hero;
+    const tilt = (frame === 1 ? -4.5 : frame === 3 ? 4.5 : 0) * Math.PI / 180;
+    const bob = (frame === 1 || frame === 3) ? -5 : 0;
+    const flip = dir === "left" ? -1 : 1;
+    return (charCache[key] = pngCanvas(url, 256, 384, (g, img, w, h) => {
+      g.save();
+      g.translate(w / 2, h - 6 + bob);
+      g.scale(flip, 1);
+      g.rotate(tilt);
+      g.drawImage(img, -w / 2, -(h - 6), w, h);
+      if (dir === "up") {
+        // Pohled zezadu: ztmaví obličejovou část do čisté linorytové siluety
+        g.globalCompositeOperation = "source-atop";
+        g.fillStyle = "rgba(20, 18, 22, 0.86)";
+        g.fillRect(-w / 2, -(h - 6), w, h);
+      }
+      g.restore();
+    }));
   }
 
-  // ---------- Příšery ----------
-  const MON_IDX = { rat: 0, wisp: 1, imp: 2, goblin: 3, skeleton: 4, mimic: 5, wolf: 6, banshee: 7, doppel: 8, ratking: 9, chief: 10, goblinboss: 10, dragon: 11, mentor: 7, player: 8, wraith: 7 };
-  const monSvg = MONS.map((m, i) => tint(m[2](), MCOL[i]));
-  let measurer = null;
-  function bboxOf(body) {
-    try {
-      if (!measurer) { measurer = document.createElementNS("http://www.w3.org/2000/svg", "svg"); measurer.setAttribute("style", "position:absolute;left:-9999px;top:0;width:10px;height:10px;visibility:hidden"); document.body.appendChild(measurer); }
-      measurer.innerHTML = `<g>${body}</g>`;
-      const b = measurer.firstChild.getBBox(); return b.width ? b : null;
-    } catch (e) { return null; }
-  }
-  function monsterCanvas(i) {
-    const b = bboxOf(monSvg[i]) || { x: -80, y: -160, width: 160, height: 160 };
-    const side = Math.max(b.width, b.height) + 10, cx = b.x + b.width / 2;
-    const vb = `${f(cx - side / 2)} ${f(4 - side)} ${f(side)} ${f(side)}`;
-    return svgCanvas(16 * K * 2, 16 * K * 2, vb, monSvg[i]);
+  // ---------- Příšery a bossové (linoryt) ----------
+  const MON_FILE = {
+    rat: "sprites/mon_rat.png",
+    wisp: "sprites/mon_wisp.png",
+    imp: "sprites/mon_imp.png",
+    goblin: "sprites/mon_goblin.png",
+    skeleton: "sprites/mon_skeleton.png",
+    mimic: "sprites/mon_mimic.png",
+    wolf: "sprites/mon_wolf.png",
+    banshee: "sprites/mon_banshee.png",
+    doppel: "sprites/mon_doppel.png",
+    ratking: "sprites/mon_ratking.png",
+    chief: "sprites/mon_chief.png",
+    goblinboss: "sprites/mon_chief.png",
+    dragon: "sprites/mon_dragon.png",
+    timelord: "sprites/mon_timelord.png",
+    clockspider: "sprites/mon_clockspider.png",
+    pendulum: "sprites/mon_pendulum.png",
+    moth: "sprites/mon_moth.png",
+    hourglass: "sprites/mon_hourglass.png",
+    inkblot: "sprites/mon_inkblot.png",
+    mentor: "sprites/char_elin.png",
+    player: "sprites/char_hero.png",
+    wraith: "sprites/mon_hourglass.png",
+    // Zvířátka z Oakvale (linoryt)
+    hen: "sprites/animal_hen.png",
+    rooster: "sprites/animal_rooster.png",
+    sheep: "sprites/animal_sheep.png",
+    cow: "sprites/animal_cow.png",
+    horse: "sprites/animal_horse.png",
+    frog: "sprites/animal_frog.png",
+    duck: "sprites/animal_duck.png",
+    dog: "sprites/animal_dog.png",
+    cat: "sprites/animal_cat.png",
+    fox: "sprites/animal_fox.png",
+    hedgehog: "sprites/animal_hedgehog.png",
+    owl: "sprites/animal_owl.png",
+    donkey: "sprites/animal_donkey.png"
+  };
+  function monsterCanvas(name) {
+    const url = MON_FILE[name] || MON_FILE.rat;
+    return pngCanvas(url, 256, 256, (g, img, w, h) => {
+      const s = Math.min(w / img.naturalWidth, h / img.naturalHeight);
+      const dw = img.naturalWidth * s, dh = img.naturalHeight * s;
+      g.drawImage(img, (w - dw) / 2, h - dh, dw, dh);
+    });
   }
 
   // ---------- Předměty (64×64, podlaha dole) ----------
@@ -302,7 +248,7 @@
   function objCanvas(name) {
     if (objCache[name]) return objCache[name];
     if (OBJ[name]) return (objCache[name] = svgCanvas(S * 2, S * 2, "0 0 64 64", OBJ[name]()));
-    if (MON_IDX[name] != null) return (objCache[name] = monsterCanvas(MON_IDX[name]));
+    if (MON_FILE[name]) return (objCache[name] = monsterCanvas(name));
     // neznámý sprite: původní pixelová verze
     return (objCache[name] = origSprite ? origSprite(name) : document.createElement("canvas"));
   }
@@ -403,7 +349,6 @@
     const w = map.tiles[0].length, h = map.tiles.length;
     const at = (x, y) => (y < 0 || y >= h || x < 0 || x >= w) ? (map.edge || "x") : map.tiles[y][x];
     const blocked = new Uint8Array(w * h);
-    const pal = map.wallPal || ["#4a3040", "#7a5468", "#6a4428"];
     const fills = {}; const add = (col, x, y) => { (fills[col] = fills[col] || []).push(`M${x * S} ${y * S}h${S}v${S}h-${S}z`); };
     let g = "", fg = "";
     setSeed((map.seed || 1) * 7919);
@@ -415,68 +360,135 @@
       add(col || ROCK, x, y);
     }
     Object.keys(fills).forEach(c => { g += `<path d="${fills[c].join("")}" fill="${c}"/>`; });
+    // Ručně linkovaný čtverečkovaný papír přes celou mapu + jemná zrna papíru
+    {
+      const step = S / 2, Wpx = w * S, Hpx = h * S, gridSegs = [];
+      for (let gx = step; gx < Wpx; gx += step) {
+        let cx = gx + rr(-0.9, 0.9);
+        for (let gy = 0; gy < Hpx; gy += S * 2) {
+          const nx = cx + rr(-1.1, 1.1);
+          gridSegs.push([cx, gy, nx, Math.min(Hpx, gy + S * 2)]);
+          cx = nx;
+        }
+      }
+      for (let gy = step; gy < Hpx; gy += step) {
+        let cy = gy + rr(-0.9, 0.9);
+        for (let gx = 0; gx < Wpx; gx += S * 2) {
+          const ny = cy + rr(-1.1, 1.1);
+          gridSegs.push([gx, cy, Math.min(Wpx, gx + S * 2), ny]);
+          cy = ny;
+        }
+      }
+      g += `<path d="${gridSegs.map(s => `M${f(s[0])} ${f(s[1])}L${f(s[2])} ${f(s[3])}`).join("")}" stroke="rgba(75,98,118,.22)" stroke-width="1.05" fill="none" stroke-linecap="round"/>`;
+      g += stipRect(0, 0, Wpx, Hpx, Math.min(420, w * h * 2), 1.1, "rgba(21,19,24,.07)");
+    }
     const near = (x, y, set) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => set.includes(at(x + dx, y + dy)));
+    const gougeNicks = (cx, cy, r, n = 6) => {
+      const segs = [];
+      for (let i = 0; i < n; i++) {
+        const a = rr(0, 6.28), d = rr(r * 0.14, r * 0.68), gx = cx + Math.cos(a) * d, gy = cy + Math.sin(a) * d * 0.85;
+        segs.push([gx, gy, gx + rr(-6, 6), gy - rr(4, 9)]);
+      }
+      return LL(segs, 1.7, PAPER, 0.5);
+    };
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const t = at(x, y), X = x * S, Y = y * S;
       switch (t) {
-        case ".": case '"': if (R() < 0.55) g += tuft(X + rr(10, 54), Y + rr(18, 58), 1, DKGREEN); if (R() < 0.3) g += tuft(X + rr(10, 54), Y + rr(18, 58), 0.8, DKGREEN); break;
-        case ",": g += tuft(X + rr(8, 28), Y + rr(30, 58), 1, DKGREEN); for (let i = 0; i < 3; i++) g += blob(X + rr(10, 54), Y + rr(10, 54), 3.4, 3.4, { fill: [RED, GOLD, PAPER, PURPLE][Math.floor(R() * 4)], w: 1.3 }); break;
-        case "c": for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) { const cx = X + 11 + i * 21 + (j % 2 ? -6 : 3), cy = Y + 11 + j * 21; g += blob(cx, cy, 8.5, 7.5, { fill: STONE, w: 1.5, jit: 0.12, n: 9 }); } break;
-        case "p": g += stipRect(X, Y, S, S, 9, 1.3, WOOD2); break;
+        case ".": case '"': if (R() < 0.45) g += tuft(X + rr(10, 54), Y + rr(18, 58), rr(0.8, 1.15), INK); if (R() < 0.22) g += tuft(X + rr(10, 54), Y + rr(18, 58), 0.75, INK); break;
+        case ",": g += tuft(X + rr(8, 28), Y + rr(30, 58), 1, INK); for (let i = 0; i < 3; i++) g += blob(X + rr(10, 54), Y + rr(10, 54), 3.4, 3.4, { fill: [RED, GOLD, PAPER, NIGHT][Math.floor(R() * 4)], w: 1.5 }); break;
+        case "c":
+          for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) {
+            const cx = X + 5 + i * 30 + rr(-4, 4), cy = Y + 6 + j * 30 + rr(-4, 4);
+            g += rect(cx, cy, rr(20, 26), rr(16, 22), { fill: R() < 0.5 ? PAPER2 : PAPER, w: 1.6, over: 1.8 });
+          }
+          break;
+        case "p": g += stipRect(X, Y, S, S, 10, 1.4, WOOD2); break;
         case "w": case "b": {
-          g += LL([[X + rr(4, 20), Y + rr(10, 28), X + rr(26, 40), Y + rr(10, 28)], [X + rr(24, 40), Y + rr(38, 56), X + rr(46, 60), Y + rr(38, 56)]], 1.8, PAPER, 1.5);
+          g += LL([[X + rr(4, 20), Y + rr(10, 28), X + rr(26, 42), Y + rr(10, 28)], [X + rr(24, 40), Y + rr(38, 56), X + rr(46, 60), Y + rr(38, 56)]], 2, PAPER, 1.8);
           const water = "wb"; const segs = [];
           if (!water.includes(at(x, y - 1))) segs.push([X, Y + 1, X + S, Y + 1]); if (!water.includes(at(x, y + 1))) segs.push([X, Y + S - 1, X + S, Y + S - 1]);
           if (!water.includes(at(x - 1, y))) segs.push([X + 1, Y, X + 1, Y + S]); if (!water.includes(at(x + 1, y))) segs.push([X + S - 1, Y, X + S - 1, Y + S]);
-          g += LL(segs, 3, INK, 0.8);
-          if (t === "b") { const horiz = water.includes(at(x, y - 1)) && water.includes(at(x, y + 1)); g += rect(X, Y, S, S, { fill: WOOD, w: 1.2, over: 0 }); const ps = []; for (let k = 8; k < S; k += 9) ps.push(horiz ? [X + k, Y + 2, X + k, Y + S - 2] : [X + 2, Y + k, X + S - 2, Y + k]); g += LL(ps, 1.4); g += horiz ? LL([[X, Y + 3, X + S, Y + 3], [X, Y + S - 3, X + S, Y + S - 3]], 4) : LL([[X + 3, Y, X + 3, Y + S], [X + S - 3, Y, X + S - 3, Y + S]], 4); }
+          g += LL(segs, 3.4, INK, 1.3);
+          if (t === "b") { const horiz = water.includes(at(x, y - 1)) && water.includes(at(x, y + 1)); g += rect(X, Y, S, S, { fill: WOOD, w: 1.4, over: 0.5 }); const ps = []; for (let k = 8; k < S; k += 10) ps.push(horiz ? [X + k, Y + 2, X + k, Y + S - 2] : [X + 2, Y + k, X + S - 2, Y + k]); g += LL(ps, 1.6); g += horiz ? LL([[X, Y + 3, X + S, Y + 3], [X, Y + S - 3, X + S, Y + S - 3]], 4.2) : LL([[X + 3, Y, X + 3, Y + S], [X + S - 3, Y, X + S - 3, Y + S]], 4.2); }
           break;
         }
-        case "T": g += blob(X + 32, Y + 58, 20, 5, { fill: GRASS2, stroke: null }) + rect(X + 27, Y + 34, 10, 24, { fill: WOOD3, w: 1.8 });
-          fg += blob(X + 32, Y + 22, 30, 27, { fill: GREEN, w: 2.4, jit: 0.1 }) + hatchCircle(X + 32, Y + 22, 27, 5, 1.2, 0.2, -45, DKGREEN) + blob(X + 22, Y + 12, 7, 5, { fill: GRASS, stroke: null }); break;
-        case "P": g += blob(X + 32, Y + 58, 18, 5, { fill: GRASS2, stroke: null }) + rect(X + 28, Y + 46, 8, 13, { fill: WOOD3, w: 1.6 });
-          fg += poly([[X + 6, Y + 50], [X + 58, Y + 50], [X + 32, Y + 18]], { fill: DKGREEN, w: 2.2 }) + poly([[X + 11, Y + 30], [X + 53, Y + 30], [X + 32, Y - 2]], { fill: DKGREEN, w: 2.2 }) + poly([[X + 17, Y + 10], [X + 47, Y + 10], [X + 32, Y - 18]], { fill: DKGREEN, w: 2.2 }) + (map.snow ? LL([[X + 26, Y - 10, X + 32, Y - 16], [X + 18, Y + 26, X + 30, Y + 22], [X + 36, Y + 44, X + 50, Y + 46]], 3, PAPER, 0.4) : ""); break;
-        case "o": g += blob(X + 32, Y + 38, 24, 19, { fill: GREEN, w: 2.2, jit: 0.12 }) + hatchCircle(X + 32, Y + 38, 18, 5, 1.1, 0.2, -45, DKGREEN); break;
-        case "r": g += blob(X + 32, Y + 40, 24, 17, { fill: STONE, w: 2.2, jit: 0.15, n: 10 }) + hatchRect(X + 34, Y + 30, 20, 22, 60, 4, 1.1, INK) + blob(X + 32, Y + 40, 24, 17, { fill: "none", w: 0.1, stroke: null }); break;
-        case "f": g += LL([[X, Y + 30, X + S, Y + 30], [X, Y + 44, X + S, Y + 44]], 5) + LL([[X, Y + 30, X + S, Y + 30], [X, Y + 44, X + S, Y + 44]], 2.4, WOOD) + rect(X + 26, Y + 20, 10, 34, { fill: WOOD, w: 1.8 }); break;
-        case "W": for (let j = 0; j < 4; j++) g += LL([[X, Y + j * 16, X + S, Y + j * 16]], 1.4) + LL([0, 1].map(i => { const xx = X + (j % 2 ? 16 : 0) + i * 32; return [xx, Y + j * 16, xx, Y + j * 16 + 16]; }), 1.4); break;
-        case "_": { const segs = []; for (let j = 0; j < 4; j++) { segs.push([X, Y + j * 16, X + S, Y + j * 16]); const jx = X + ((x * 3 + j * 5) % 4) * 16 + 8; segs.push([jx, Y + j * 16, jx, Y + j * 16 + 16]); } g += LL(segs, 1.3, WOOD3, 0.4); { const gr = []; for (let j = 0; j < 4; j++) if (R() < 0.6) { const yy = Y + j * 16 + rr(5, 11), xa = X + rr(2, 30); gr.push([xa, yy, xa + rr(10, 26), yy + rr(-1, 1)]); } g += LL(gr, 0.9, WOOD2, 0.3); }
+        case "T":
+          g += blob(X + 32, Y + 58, 20, 5.5, { fill: "rgba(21,19,24,.18)", stroke: null }) + L(X + 32 + rr(-2, 2), Y + 32, X + 32 + rr(-3, 3), Y + 60, 8.5, INK, 1.2);
+          fg += blob(X + 32 + rr(-2, 2), Y + 20, 29, 26, { fill: INK, stroke: INK, w: 2.6, jit: 0.18, n: 12 }) + gougeNicks(X + 32, Y + 20, 24, 7);
+          break;
+        case "P":
+          g += blob(X + 32, Y + 58, 18, 5, { fill: "rgba(21,19,24,.18)", stroke: null }) + L(X + 32, Y + 44, X + 32 + rr(-2, 2), Y + 60, 7, INK, 1);
+          fg += poly([[X + 6, Y + 50], [X + 58, Y + 50], [X + 32, Y + 16]], { fill: INK, w: 2.4 }) + poly([[X + 11, Y + 30], [X + 53, Y + 30], [X + 32, Y - 4]], { fill: INK, w: 2.4 }) + poly([[X + 17, Y + 10], [X + 47, Y + 10], [X + 32, Y - 20]], { fill: INK, w: 2.4 }) + LL([[X + 24, Y + 40, X + 34, Y + 36], [X + 26, Y + 20, X + 38, Y + 16], [X + 28, Y + 2, X + 35, Y - 3]], 2, PAPER, 0.7);
+          break;
+        case "o":
+          g += blob(X + 32, Y + 38, 23, 18, { fill: INK, stroke: INK, w: 2.2, jit: 0.18, n: 11 }) + gougeNicks(X + 32, Y + 38, 18, 5);
+          break;
+        case "r": g += blob(X + 32, Y + 40, 24, 17, { fill: STONE, w: 2.4, jit: 0.18, n: 9 }) + hatchRect(X + 34, Y + 30, 20, 22, 60, 4.5, 1.3, INK); break;
+        case "f": g += LL([[X, Y + 30, X + S, Y + 30], [X, Y + 44, X + S, Y + 44]], 5.2) + LL([[X, Y + 30, X + S, Y + 30], [X, Y + 44, X + S, Y + 44]], 2.4, WOOD) + rect(X + 26, Y + 20, 10, 34, { fill: WOOD, w: 2 }); break;
+        case "W": for (let j = 0; j < 4; j++) g += LL([[X, Y + j * 16, X + S, Y + j * 16]], 1.6) + LL([0, 1].map(i => { const xx = X + (j % 2 ? 16 : 0) + i * 32; return [xx, Y + j * 16, xx, Y + j * 16 + 16]; }), 1.6); break;
+        case "_": { const segs = []; for (let j = 0; j < 4; j++) { segs.push([X, Y + j * 16, X + S, Y + j * 16]); const jx = X + ((x * 3 + j * 5) % 4) * 16 + 8; segs.push([jx, Y + j * 16, jx, Y + j * 16 + 16]); } g += LL(segs, 1.4, WOOD3, 0.7); { const gr = []; for (let j = 0; j < 4; j++) if (R() < 0.6) { const yy = Y + j * 16 + rr(5, 11), xa = X + rr(2, 30); gr.push([xa, yy, xa + rr(10, 26), yy + rr(-1.5, 1.5)]); } g += LL(gr, 0.9, WOOD2, 0.5); }
           if (R() < 0.18) { const kx = X + rr(10, 54), ky = Y + Math.floor(rr(0, 4)) * 16 + 8; g += blob(kx, ky, 3, 2, { fill: WOOD2, stroke: WOOD3, w: 0.9 }); }
           { const nails = []; for (let j = 0; j < 4; j++) { const jx = X + ((x * 3 + j * 5) % 4) * 16 + 8; nails.push(dot(jx - 3, Y + j * 16 + 4, 0.9, WOOD3), dot(jx + 3, Y + j * 16 + 12, 0.9, WOOD3)); } g += nails.join(""); }
           break; }
-        case "s": g += LL([[X, Y, X + S, Y], [X, Y, X, Y + S], [X, Y + 32, X + S, Y + 32], [X + 32, Y, X + 32, Y + S]], 1.2, STONE2, 0.5);
-          if (R() < 0.25) { const cx = X + rr(6, 40), cy = Y + rr(6, 40); g += LL([[cx, cy, cx + 6, cy + 4], [cx + 6, cy + 4, cx + 9, cy + 11]], 0.9, STONE2, 0.3); }
-          if (R() < 0.3) g += stipRect(X + 4, Y + 4, 56, 56, 4, 0.9, STONE2); break;
-        case "d": g += LL([[X, Y, X + S, Y], [X, Y, X, Y + S], [X, Y + 32, X + S, Y + 32], [X + 32, Y, X + 32, Y + S]], 0.6, "rgba(29,27,32,.18)", 0.2) + stipRect(X, Y, S, S, 6, 1, INK); for (let i = 0; i < 2; i++) if (R() < 0.3) g += blob(X + rr(10, 54), Y + rr(10, 54), rr(3, 6), rr(2.5, 4), { fill: STONE2, w: 1.1, jit: 0.2, n: 8 }); if (R() < 0.2) g += LL([[X + rr(5, 30), Y + rr(5, 59), X + rr(34, 59), Y + rr(5, 59)]], 0.9, WOOD3, 1); break;
+        case "s":
+          if (R() < 0.35) { const cx = X + rr(6, 40), cy = Y + rr(6, 40); g += LL([[cx, cy, cx + rr(6, 12), cy + rr(3, 8)], [cx + 8, cy + 5, cx + rr(10, 16), cy + rr(10, 16)]], 1.1, "rgba(21,19,24,.35)", 0.8); }
+          if (R() < 0.35) g += stipRect(X + 4, Y + 4, 56, 56, 4, 1, "rgba(21,19,24,.2)");
+          break;
+        case "d":
+          if (R() < 0.25) { const cx = X + rr(8, 36), cy = Y + rr(8, 38); g += LL([[cx, cy, cx + rr(8, 16), cy + rr(-4, 6)], [cx + 12, cy + 2, cx + rr(16, 22), cy + rr(6, 14)]], 1.1, "rgba(21,19,24,.35)", 0.9); }
+          if (R() < 0.3) g += blob(X + rr(10, 54), Y + rr(10, 54), rr(3, 6), rr(2.5, 4), { fill: PAPER2, w: 1.2, jit: 0.25, n: 7 });
+          break;
         case "=": {
           const floorBelow = at(x, y + 1) !== "=" && y + 1 < h;
           if (map.cave) {
-            const nearFloor = near(x, y, "_sd.") || "_sd".includes(at(x + 1, y + 1)) || "_sd".includes(at(x - 1, y + 1));
             const flo = (dx, dy) => "_sd.".includes(at(x + dx, y + dy));
-            if (nearFloor) g += hatchRect(X, Y, S, S, 45, 4, 1.3, INK) + hatchRect(X, Y, S, S, -45, 6, 1, INK);
-            else g += stipRect(X, Y, S, S, R() < 0.5 ? 14 : 5, 1.3, INK);
-            if (floorBelow) { g += rect(X, Y + S - 18, S, 18, { fill: PAPER, w: 2, over: 0 }); const b = [[X, Y + S - 9, X + S, Y + S - 9]]; for (let i = 0; i < 4; i++) { const xx = X + i * 16 + 8; b.push([xx, Y + S - 18, xx, Y + S - 9]); b.push([xx - 8, Y + S - 9, xx - 8, Y + S]); } g += LL(b, 1.2, INK, 0.3); }
-            const edge = []; if (flo(0, 1)) edge.push([X, Y + S, X + S, Y + S]); if (flo(0, -1)) edge.push([X, Y, X + S, Y]); if (flo(-1, 0)) edge.push([X, Y, X, Y + S]); if (flo(1, 0)) edge.push([X + S, Y, X + S, Y + S]);
-            g += LL(edge, 4, INK, 0.4);
+            const nearFloor = flo(1, 0) || flo(-1, 0) || flo(0, 1) || flo(0, -1) || flo(1, 1) || flo(-1, 1) || flo(1, -1) || flo(-1, -1);
+            if (nearFloor) {
+              // Hrubá černá vyrytá linorytová zeď s bílými rydlovými vrypy!
+              g += rect(X, Y, S, S, { fill: INK, stroke: INK, w: 2.2, over: 1.4 });
+              const nicks = [];
+              for (let i = 0; i < 4; i++) {
+                const nx = X + rr(6, S - 18), ny = Y + rr(8, S - 8);
+                nicks.push([nx, ny, nx + rr(8, 18), ny + rr(-2, 2)]);
+              }
+              g += LL(nicks, 1.6, PAPER, 0.7);
+              const edge = [];
+              if (flo(0, 1)) edge.push([X, Y + S, X + S, Y + S]); if (flo(0, -1)) edge.push([X, Y, X + S, Y]);
+              if (flo(-1, 0)) edge.push([X, Y, X, Y + S]); if (flo(1, 0)) edge.push([X + S, Y, X + S, Y + S]);
+              g += LL(edge, 4.2, INK, 1.2);
+            } else {
+              // Vnější šrafování kolem zdí (jako ruční dungeon mapa na čtverečkovaném papíru)
+              g += hatchRect(X, Y, S, S, -42, 8, 1.2, "rgba(21,19,24,.28)");
+            }
           } else if (floorBelow) {
             const segs = [[X, Y + S - 2, X + S, Y + S - 2]];
             if (map.id === "inn") { for (let i = 0; i < 4; i++) segs.push([X + i * 16 + 4, Y + 4, X + i * 16 + 4, Y + S - 8]); }
             else for (let j = 0; j < 4; j++) { segs.push([X, Y + j * 14 + 4, X + S, Y + j * 14 + 4]); for (let i = 0; i < 2; i++) { const xx = X + (j % 2 ? 16 : 0) + i * 32 + 8; segs.push([xx, Y + j * 14 + 4, xx, Y + j * 14 + 18]); } }
-            g += LL(segs, 1.4, INK, 0.4) + rect(X, Y + S - 8, S, 7, { fill: INK, w: 1.6, over: 0 });
-            if (at(x, y - 1) === "=") g += rect(X, Y, S, 6, { fill: INK, w: 1.6, over: 0 });
+            g += LL(segs, 1.6, INK, 0.8) + rect(X, Y + S - 8, S, 7, { fill: INK, w: 1.8, over: 0 });
+            if (at(x, y - 1) === "=") g += rect(X, Y, S, 6, { fill: INK, w: 1.8, over: 0 });
+          } else {
+            // Plná černá zeď interiéru s jemnými bílými linorytovými vrypy
+            const nicks = [];
+            for (let i = 0; i < 2; i++) { const nx = X + rr(8, S - 20), ny = Y + rr(10, S - 10); nicks.push([nx, ny, nx + rr(8, 16), ny + rr(-2, 2)]); }
+            g += LL(nicks, 1.3, "rgba(245,237,217,.35)", 0.7);
           }
           break;
         }
-        case "F": for (let i = 0; i < 3; i++) { const cx = X + [16, 46, 30][i], cy = Y + [22, 26, 46][i]; g += rect(cx - 3, cy + 6, 6, 10, { fill: WOOD3, w: 1.2 }) + blob(cx, cy, 15, 13, { fill: i === 2 ? PAPER2 : PAPER, w: 1.8, jit: 0.1 }) + hatchCircle(cx, cy, 13, 4, 1, 0.3); } break;
+        case "F":
+          for (let i = 0; i < 3; i++) {
+            const cx = X + [16, 46, 30][i] + rr(-2, 2), cy = Y + [22, 26, 46][i] + rr(-2, 2);
+            g += L(cx, cy + 6, cx + rr(-1, 1), cy + 17, 5, INK, 0.7) + blob(cx, cy, 15, 13, { fill: INK, stroke: INK, w: 1.8, jit: 0.18, n: 10 }) + gougeNicks(cx, cy, 11, 3);
+          }
+          break;
         case "M": case "N": {
-          g += poly([[X - 4, Y + 60], [X + 68, Y + 60], [X + 34, Y + 4]], { fill: STONE, w: 2.2 }) + hatchPoly([[X + 34, Y + 4], [X + 68, Y + 60], [X + 40, Y + 60]], 65, 5, 1.1);
-          if (t === "N" || map.snow) g += `<path d="M${X + 22} ${Y + 24}L${X + 34} ${Y + 4}L${X + 47} ${Y + 26}L${X + 41} ${Y + 22}L${X + 35} ${Y + 30}L${X + 29} ${Y + 22}Z" fill="${PAPER}" stroke="${INK}" stroke-width="1.6"/>`;
+          g += poly([[X - 4, Y + 60], [X + 68, Y + 60], [X + 34, Y + 4]], { fill: STONE, w: 2.6, dbl: true }) + hatchPoly([[X + 34, Y + 4], [X + 68, Y + 60], [X + 40, Y + 60]], 65, 5, 1.2);
+          if (t === "N" || map.snow) g += `<path d="M${X + 22} ${Y + 24}L${X + 34} ${Y + 4}L${X + 47} ${Y + 26}L${X + 41} ${Y + 22}L${X + 35} ${Y + 30}L${X + 29} ${Y + 22}Z" fill="${PAPER}" stroke="${INK}" stroke-width="1.8"/>`;
           break;
         }
         case "n": g += stipRect(X, Y, S, S, 4, 1.2, STONE2); break;
       }
-      // stín pod stěnou interiéru
-      if (!BLOCK.includes(t) && at(x, y - 1) === "=") g += hatchRect(X, Y, S, 12, -50, 5, 1.1, INK) + `<rect x="${X}" y="${Y}" width="${S}" height="10" fill="${INK}" opacity=".18"/>`;
+      // šrafovaný stín pod stěnou interiéru / dungeonu
+      if (!BLOCK.includes(t) && at(x, y - 1) === "=") g += hatchRect(X, Y, S, 14, -46, 5.5, 1.2, "rgba(21,19,24,.55)");
     }
     (map.decor || []).forEach(d => { if (DECOR[d.k]) { setSeed(d.x * 13 + d.y * 7 + 3); g += DECOR[d.k](d.x * S, d.y * S); } });
     const signs = [];
@@ -485,7 +497,10 @@
       for (let yy = b.y; yy < b.y + b.h; yy++) for (let xx = b.x; xx < b.x + b.w; xx++) blocked[yy * w + xx] = 1;
     });
     const ground = svgCanvas(w * S, h * S, `0 0 ${w * S} ${h * S}`, g, (cx) => fontsReady.then(() => signs.forEach(s => {
-      cx.font = `${s.size}px "Caveat Brush", "Patrick Hand", cursive`; cx.fillStyle = INK; cx.textAlign = "center"; cx.textBaseline = "middle"; cx.fillText(s.text, s.x, s.y);
+      cx.save();
+      cx.translate(s.x, s.y); cx.rotate(s.rot || 0);
+      cx.font = `${s.size}px "Caveat Brush", "Patrick Hand", cursive`; cx.fillStyle = INK; cx.textAlign = "center"; cx.textBaseline = "middle"; cx.fillText(s.text, 0, 0);
+      cx.restore();
     })));
     const fgc = svgCanvas(w * S, h * S, `0 0 ${w * S} ${h * S}`, fg);
     return { ground, fg: fgc, blocked, w, h, k: K };
@@ -493,31 +508,59 @@
   function building(b, signs) {
     setSeed(b.x * 31 + b.y * 17 + 5);
     const X = b.x * S, Y = b.y * S, W = b.w * S, H = b.h * S, roofH = (b.h - 2) * S + 24, wallY = Y + roofH, wallH = H - roofH;
-    const stone = b.wall === "stone", rc = ROOF[b.roof || "red"];
-    let s = `<rect x="${X + 6}" y="${Y + H - 4}" width="${W}" height="10" fill="${INK}" opacity=".25"/>`;
-    // zeď
-    s += rect(X, wallY, W, wallH, { fill: stone ? STONE : PAPER2, w: 2.4 });
-    if (stone) { const segs = []; for (let yy = 0; yy < wallH; yy += 16) { segs.push([X, wallY + yy, X + W, wallY + yy]); for (let xx = (yy / 16) % 2 ? 16 : 0; xx < W; xx += 32) segs.push([X + xx, wallY + yy, X + xx, wallY + yy + 16]); } s += LL(segs, 1.2, STONE2, 0.4); }
-    else { const segs = [[X, wallY + 6, X + W, wallY + 6], [X, wallY + wallH / 2, X + W, wallY + wallH / 2]]; for (let xx = 4; xx <= W - 4; xx += 128) segs.push([X + xx, wallY, X + xx, wallY + wallH]); segs.push([X + W - 5, wallY, X + W - 5, wallY + wallH]); s += LL(segs, 5, WOOD3, 0.4); }
-    // okna a dveře
+    const stone = b.wall === "stone", rc = ROOF[b.roof || "red"], isClock = b.sign === "CLOCK";
+    // Hrubý šrafovaný stín pod domem
+    let s = `<path d="${polyD([[X + 6, Y + H - 2], [X + W + 8, Y + H - 4], [X + W + 6, Y + H + 10], [X + 4, Y + H + 11]], 1.4)}" fill="rgba(21,19,24,.24)"/>`;
+    // Zeď s dvojitou ruční kresbou a lehkou asymetrií
+    s += poly([[X + rr(-2, 2), wallY], [X + W + rr(-2, 2), wallY + rr(-2, 2)], [X + W + rr(-2, 2), wallY + wallH], [X + rr(-2, 2), wallY + wallH]], { fill: stone ? STONE : PAPER, w: 2.8, over: 3.5, dbl: true });
+    if (stone) {
+      const segs = [];
+      for (let yy = 16; yy < wallH; yy += 18) {
+        segs.push([X + 2, wallY + yy, X + W - 2, wallY + yy]);
+        for (let xx = (yy / 18) % 2 ? 18 : 4; xx < W - 8; xx += 34) segs.push([X + xx, wallY + yy, X + xx, wallY + Math.min(wallH, yy + 18)]);
+      }
+      s += LL(segs, 1.2, "rgba(21,19,24,.38)", 1.0);
+    } else {
+      const segs = [[X + 2, wallY + 7, X + W - 2, wallY + 7], [X + 2, wallY + wallH * 0.52, X + W - 2, wallY + wallH * 0.52]];
+      for (let xx = 5; xx <= W - 5; xx += 128) segs.push([X + xx, wallY, X + xx, wallY + wallH]);
+      segs.push([X + W - 5, wallY, X + W - 5, wallY + wallH]);
+      s += LL(segs, 4.5, WOOD3, 0.9);
+      s += hatchRect(X + W - 44, wallY + 10, 40, wallH - 14, -55, 7, 1.1, "rgba(21,19,24,.18)");
+    }
+    // Okna a dveře
     const doorX = X + (b.door != null ? b.door : Math.floor(b.w / 2)) * S;
     for (let xx = X + 18; xx < X + W - 40; xx += 64) {
       if (Math.abs(xx - doorX) < 56) continue;
-      const wy = wallY + 22;
-      s += rect(xx, wy, 40, 36, { fill: b.lit ? GOLD : NIGHT, w: 2.4 }) + LL([[xx + 20, wy, xx + 20, wy + 36], [xx, wy + 18, xx + 40, wy + 18]], 2.6) + rect(xx - 4, wy + 36, 48, 6, { fill: WOOD, w: 1.6 });
-      if (b.lit) s += `<rect x="${xx - 12}" y="${wy - 10}" width="64" height="56" fill="${GOLD}" opacity=".18" rx="20"/>`;
+      const wy = wallY + 20 + rr(-2, 2);
+      s += rect(xx, wy, 40, 36, { fill: b.lit ? GOLD : NIGHT, w: 2.6, off: [2, 2], dbl: true }) + LL([[xx + 20, wy, xx + 20, wy + 36], [xx, wy + 18, xx + 40, wy + 18]], 2.4, INK, 0.8) + rect(xx - 4, wy + 36, 48, 6, { fill: WOOD, w: 1.8 });
+      if (b.lit) s += `<circle cx="${xx + 20}" cy="${wy + 18}" r="30" fill="${GOLD}" opacity=".18"/>`;
     }
-    s += `<path d="M${doorX + 8} ${wallY + wallH}V${wallY + wallH - 50}Q${doorX + 32} ${wallY + wallH - 66} ${doorX + 56} ${wallY + wallH - 50}V${wallY + wallH}Z" fill="${WOOD}" stroke="${INK}" stroke-width="2.4"/>` +
-      LL([[doorX + 24, wallY + wallH - 56, doorX + 24, wallY + wallH], [doorX + 40, wallY + wallH - 56, doorX + 40, wallY + wallH]], 1.2) + dot(doorX + 47, wallY + wallH - 26, 2.4, GOLD) + rect(doorX + 2, wallY + wallH - 4, 60, 6, { fill: STONE2, w: 1.4 });
-    // střecha: řady tašek
-    s += rect(X - 8, Y, W + 16, roofH, { fill: rc, w: 2.6 });
-    { const segs = []; for (let yy = 14; yy < roofH - 4; yy += 14) { segs.push([X - 6, Y + yy, X + W + 6, Y + yy]); for (let xx = ((yy / 14) % 2 ? 10 : 0); xx < W + 8; xx += 20) segs.push([X - 6 + xx, Y + yy - 14, X - 6 + xx + 2, Y + yy]); } s += LL(segs, 1.2, INK, 0.5); }
-    s += hatchRect(X - 8, Y + roofH - 16, W + 16, 16, 45, 5, 1.1) + rect(X - 10, Y - 4, W + 20, 8, { fill: rc, w: 2.4 });
-    if (b.chimney !== false) { const cx = X + W - 72; s += rect(cx, Y - 28, 26, 34, { fill: STONE2, w: 2.2 }) + rect(cx - 3, Y - 32, 32, 7, { fill: STONE, w: 2 }) + `<path d="M${cx + 13} ${Y - 36}q-10 -10 0 -18q10 -8 0 -18" stroke="${INK}" stroke-width="1.6" fill="none" opacity=".5"/>`; }
+    s += `<path d="M${doorX + 8} ${wallY + wallH}V${wallY + wallH - 50}Q${doorX + 32} ${wallY + wallH - 66} ${doorX + 56} ${wallY + wallH - 50}V${wallY + wallH}Z" fill="${isClock ? INK : WOOD}" stroke="${INK}" stroke-width="2.8"/>` +
+      (isClock ? "" : LL([[doorX + 24, wallY + wallH - 54, doorX + 24, wallY + wallH], [doorX + 40, wallY + wallH - 54, doorX + 40, wallY + wallH]], 1.3, INK, 0.8) + dot(doorX + 47, wallY + wallH - 26, 2.6, GOLD)) +
+      rect(doorX + 2, wallY + wallH - 4, 60, 6, { fill: STONE2, w: 1.6 });
+    // Střecha: mírně nakloněný lichoběžník + posunutý linorytový barevný soutisk!
+    const roofPts = [[X - 10, Y + roofH], [X - 2 + rr(-3, 3), Y + rr(-3, 3)], [X + W + 2 + rr(-3, 3), Y + rr(-3, 3)], [X + W + 10, Y + roofH]];
+    s += poly(roofPts, { fill: rc, w: 3, over: 3.8, off: [3.5, 2.5], dbl: true });
+    {
+      const segs = [], lineCol = rc === INK ? PAPER : INK;
+      for (let yy = 15; yy < roofH - 4; yy += 15) {
+        segs.push([X - 6, Y + yy, X + W + 6, Y + yy]);
+        for (let xx = ((yy / 15) % 2 ? 12 : 2); xx < W + 6; xx += 24) segs.push([X - 4 + xx, Y + yy - 15, X - 4 + xx + rr(-2, 4), Y + yy]);
+      }
+      s += LL(segs, rc === INK ? 1.5 : 1.3, lineCol, 1.0);
+    }
+    if (isClock) {
+      // Velký ručně kreslený ciferník přímo na Hodinové věži v Oakvale!
+      const cx = X + W / 2, cy = Y + roofH * 0.52, r = Math.min(34, roofH * 0.42);
+      s += blob(cx, cy, r, r, { fill: PAPER, stroke: INK, w: 3, jit: 0.08, n: 16 }) +
+        LL([[cx, cy, cx, cy - r * 0.62], [cx, cy, cx + r * 0.45, cy + r * 0.18]], 2.8, INK, 0.6) +
+        L(cx, cy, cx + r * 0.5, cy + r * 0.2, 2, RED, 0.5) + dot(cx, cy, 3, INK);
+    }
+    if (b.chimney !== false) { const cx = X + W - 72; s += rect(cx, Y - 28, 26, 34, { fill: STONE2, w: 2.4, dbl: true }) + rect(cx - 3, Y - 32, 32, 7, { fill: STONE, w: 2.2 }) + `<path d="M${cx + 13} ${Y - 36}q-10 -10 0 -18q10 -8 0 -18" stroke="${INK}" stroke-width="1.8" fill="none" opacity=".55"/>`; }
     if (b.sign) {
-      const sw = b.sign.length * 15 + 26, sx = doorX + 64, sy = wallY + 8;
-      s += LL([[sx + 8, sy - 10, sx + 8, sy], [sx + sw - 8, sy - 10, sx + sw - 8, sy]], 1.6) + rect(sx, sy, sw, 30, { fill: WOOD, w: 2.2 });
-      signs.push({ text: b.sign, x: sx + sw / 2, y: sy + 16, size: 24 });
+      const sw = b.sign.length * 16 + 26, sx = doorX + 64, sy = wallY + 6;
+      s += LL([[sx + 8, sy - 10, sx + 8, sy], [sx + sw - 8, sy - 10, sx + sw - 8, sy]], 1.8) + rect(sx, sy, sw, 32, { fill: PAPER2, w: 2.4, off: [2, 1.5], dbl: true });
+      signs.push({ text: b.sign, x: sx + sw / 2, y: sy + 17, size: 25, rot: rr(-0.04, 0.04) });
     }
     return s;
   }
@@ -528,5 +571,6 @@
   window.INK = { K, DRAWS, flame, colors: { INK, PAPER, PAPER2, PAPER3, RED, GOLD, TEAL, NIGHT, GREEN, DKGREEN, BLUE, WATER, ORANGE, PURPLE, WOOD, STONE, ROCK },
     ready: () => Promise.all(pending.slice()) };
   // přednačíst postavy a příšery, ať jsou hned po startu
-  ["hero", "mara", "elin", "guard", "tom", "oldman", "smith"].forEach(l => ["down", "up", "left", "right"].forEach(d => charSprite(l, d, 0)));
+  Object.keys(CHAR_FILE).forEach(l => ["down", "up", "left", "right"].forEach(d => charSprite(l, d, 0)));
+  Object.keys(MON_FILE).forEach(m => objCanvas(m));
 })();

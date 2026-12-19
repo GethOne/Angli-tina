@@ -25,9 +25,16 @@
     if (ro) ro.observe(canvas.parentElement);
 
     const objs = map.objects || [];
+    objs.forEach(o => {
+      if (o.roam) {
+        if (!o.home) o.home = [o.x, o.y];
+        o.fx = o.x; o.fy = o.y; o.flip = o.flip || 0;
+        o.next = performance.now() + 900 + Math.random() * 2400;
+      }
+    });
     const foot = (o) => { const out = []; for (let j = 0; j < (o.h || 1); j++) for (let i = 0; i < (o.w || 1); i++) out.push([o.x + i, o.y + j]); return out; };
     const objAt = (x, y) => objs.find(o => !o.hidden && foot(o).some(([a, b]) => a === x && b === y));
-    const blockedObj = (x, y) => objs.some(o => !o.hidden && o.block !== false && foot(o).some(([a, b]) => a === x && b === y));
+    const blockedObj = (x, y) => objs.some(o => !o.hidden && o.block !== false && !o.animal && foot(o).some(([a, b]) => a === x && b === y));
     const mons = {}; // id -> {x,y,fx,fy,born,next}
     let attacked = false;
     const fading = [];
@@ -126,6 +133,39 @@
           if (walkable(nx, ny) && !(nx === p.x && ny === p.y) && !objAt(nx, ny) && Math.abs(nx - m.home[0]) + Math.abs(ny - m.home[1]) <= 2) { m.x = nx; m.y = ny; break; }
         }
       });
+      // Volně pobíhající zvířátka v městečku
+      objs.forEach(o => {
+        if (!o.roam || o.hidden) return;
+        const dx = o.x - o.fx, dy = o.y - o.fy;
+        if (Math.abs(dx) > 0.015 || Math.abs(dy) > 0.015) {
+          const sp = o.swim ? 0.024 : o.hop ? 0.065 : (o.spr === "horse" || o.spr === "dog") ? 0.048 : 0.032;
+          o.fx += Math.sign(dx) * Math.min(sp, Math.abs(dx));
+          o.fy += Math.sign(dy) * Math.min(sp, Math.abs(dy));
+          return;
+        }
+        o.fx = o.x; o.fy = o.y;
+        if (o.still || now < o.next || (p.target && p.target.obj === o)) return;
+        o.next = now + (o.hop ? 1600 : 2100) + Math.random() * 2800;
+        const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]].sort(() => Math.random() - 0.5);
+        const maxR = o.range || 3;
+        for (const [mx, my] of dirs) {
+          const nx = o.x + mx, ny = o.y + my;
+          if (!inside(nx, ny) || Math.abs(nx - o.home[0]) + Math.abs(ny - o.home[1]) > maxR) continue;
+          if (o.swim) {
+            if (map.tiles[ny][nx] === "w" && !objs.some(q => q !== o && q.x === nx && q.y === ny)) {
+              if (mx !== 0) o.flip = mx > 0 ? 1 : 0;
+              o.x = nx; o.y = ny; break;
+            }
+          } else {
+            const tile = map.tiles[ny][nx];
+            const isDoorOrExit = (map.exits || []).some(e => e.x === nx && e.y === ny) || objs.some(q => q !== o && (q.door || q.board || q.x === nx && q.y === ny));
+            if (walkable(nx, ny) && tile !== "w" && tile !== "b" && !(nx === p.x && ny === p.y) && !isDoorOrExit) {
+              if (mx !== 0) o.flip = mx > 0 ? 1 : 0;
+              o.x = nx; o.y = ny; break;
+            }
+          }
+        }
+      });
     }
 
     function bfs(goals) {
@@ -158,7 +198,14 @@
       const mid = monAt(tx, ty), o = objAt(tx, ty);
       let goals, target = null;
       if (mid) { goals = around([[tx, ty]]); target = { mon: mid }; }
-      else if (o) { goals = o.block === false ? [[o.x, o.y]] : around(foot(o)); target = { obj: o }; }
+      else if (o) {
+        if (o.swim) {
+          goals = [];
+          for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (walkable(o.x + dx, o.y + dy)) goals.push([o.x + dx, o.y + dy]);
+        } else goals = (o.block === false || o.animal) ? [[o.x, o.y]] : around(foot(o));
+        if (o.animal && !o.swim) { const a = around([[o.x, o.y]]); if (a.length) goals = a; }
+        target = { obj: o };
+      }
       else if (walkable(tx, ty)) goals = [[tx, ty]];
       else return;
       const path = bfs(goals);
@@ -242,7 +289,7 @@
       (map.exits || []).forEach(e => drawExit(e, now));
       if (marker) { ctx.strokeStyle = "#d9503f"; ctx.lineWidth = 0.7; ctx.setLineDash([1.6, 1.2]); ctx.beginPath(); ctx.ellipse(marker[0] * T + 8, marker[1] * T + 11, 6, 3, 0, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
       // seřazené podle y
-      const list = objs.filter(o => !o.hidden && !o.under).map(o => ({ y: o.y + (o.h || 1) - 1, o }))
+      const list = objs.filter(o => !o.hidden && !o.under).map(o => ({ y: (o.roam ? o.fy : o.y) + (o.h || 1) - 1, o }))
         .concat(Object.keys(mons).map(id => ({ y: mons[id].fy, m: id })))
         .concat([{ y: p.fy + 0.01, pl: true }]).sort((a, b) => a.y - b.y);
       list.forEach(it => {
@@ -283,12 +330,13 @@
       }
       // jiskry a šipka až nad tmou, aby byly vidět i ve sklepě
       ctx.setTransform(D, 0, 0, D, -ox * D, -oy * D);
-      // jiskry u předmětů s novými slovy
+      // jiskry u předmětů a zvířátek s novými slovy
       const blink = Math.floor(now / 400) % 2;
       objs.forEach(o => {
-        if (o.hidden || !(o.glint || (o.words || []).some(opts.isNew))) return;
+        const hasNewAnimal = o.animal && o.wordId && opts.isNew && opts.isNew(o.wordId);
+        if (o.hidden || !(o.glint || hasNewAnimal || (o.words || []).some(opts.isNew))) return;
         if (fog && !fog[o.y * MW + o.x]) return;
-        const sx = o.x * T + 12, sy = o.y * T + (o.npc ? -10 : -1) + (blink ? 0 : 1);
+        const sx = (o.roam ? o.fx : o.x) * T + 12, sy = (o.roam ? o.fy : o.y) * T + (o.npc ? -10 : o.animal ? -3 : -1) + (blink ? 0 : 1);
         star(sx + 1, sy + 1, blink ? 2.6 : 2);
       });
       for (let i = fading.length - 1; i >= 0; i--) {
@@ -319,11 +367,23 @@
       ctx.restore();
     }
     function drawObj(o, now) {
-      const X = o.x * T, Y = o.y * T;
+      const X = (o.roam ? o.fx : o.x) * T, Y = (o.roam ? o.fy : o.y) * T;
       if (o.light && !map.dark) glow(ctx, X + 8, Y + 4, "255,200,110", 26, 0.25);
       if (o.npc) {
         ctx.fillStyle = "rgba(29,27,32,.28)"; ctx.beginPath(); ctx.ellipse(X + 8, Y + 14, 5, 2, 0, 0, 7); ctx.fill();
         ctx.drawImage(window.ART.charSprite(o.npc, o.face || "down", 0), X - 1, Y - 12 + Math.sin(now / 600 + o.x) * 0.3, 18, 27);
+        return;
+      }
+      if (o.animal && o.spr) {
+        const big = (o.spr === "cow" || o.spr === "horse" || o.spr === "donkey") ? 22 : (o.spr === "sheep" || o.spr === "dog" || o.spr === "fox") ? 19 : (o.spr === "frog" || o.spr === "hedgehog") ? 15 : 17;
+        const moving = Math.abs(o.x - o.fx) > 0.02 || Math.abs(o.y - o.fy) > 0.02;
+        const hopY = o.hop ? (moving ? -Math.abs(Math.sin(now / 95)) * 5 : 0) : o.swim ? Math.sin(now / 360 + o.x) * 0.9 : moving ? -Math.abs(Math.sin(now / 130)) * 1.4 : Math.sin(now / 700 + o.home[0]) * 0.35;
+        if (!o.swim) { ctx.fillStyle = "rgba(21,19,24,.22)"; ctx.beginPath(); ctx.ellipse(X + 8, Y + 14, big * 0.34, 2.2, 0, 0, 7); ctx.fill(); }
+        ctx.save();
+        ctx.translate(X + 8, Y + 14 + hopY);
+        if (o.flip) ctx.scale(-1, 1);
+        ctx.drawImage(spr16(o.spr), -big / 2, -big + 1, big, big);
+        ctx.restore();
         return;
       }
       if (o.draw) { const d = window.INK && window.INK.DRAWS[o.draw.name]; (d || o.draw)(ctx, X, Y, now); return; }

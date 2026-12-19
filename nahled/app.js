@@ -303,7 +303,7 @@
   function bindBack() { on("[data-back]", "click", e => go(e.currentTarget.dataset.back)); }
 
   const screens = {};
-  function go(name, arg) { if (game) { game.destroy(); game = null; } (screens[name] || screens.game)(arg); }
+  function go(name, arg) { document.querySelectorAll(".card-overlay").forEach(el => el.remove()); if (game) { game.destroy(); game = null; } (screens[name] || screens.game)(arg); }
 
   // ---------- Herní obrazovka: mapa přes celý displej ----------
   let game = null, sheetMode = "idle", coverK = 0;
@@ -459,6 +459,7 @@
     if (o.puzzle) return go("puzzle", { kind: o.puzzle, map: curMap().id, id: o.id });
     if (o.ep) return worldSpot(o);
     if (o.cellar) return trapdoor(o);
+    if (o.animal) return showAnimal(o);
     if (o.npc) return talkTo(o);
     if (o.say) return dialog(o.say, () => showObject(o));
     showObject(o);
@@ -542,11 +543,18 @@
       const btn = e.currentTarget, w = wordById(btn.dataset.wid);
       const fresh = learnWord(w.id);
       if (fresh && m.id === "inn" && !V().flags.cellarOpen && innFound() >= CELLAR_AT) setTimeout(() => openCellar(false), 900);
-      p.querySelector("#wordDetail").innerHTML = `<div class="mini-card">
+      const detail = p.querySelector("#wordDetail");
+      detail.innerHTML = `<div class="mini-card">
         <div class="word">${esc(w.en)} ${speakBtn(w.en)}</div><div class="meaning">${esc(w.cs)}</div>
+        ${(w.ipa || w.pron) ? `<div class="small soft">${w.ipa ? esc(w.ipa) : ""}${w.pron ? ` · čte se: <b>${esc(w.pron)}</b>` : ""}</div>` : ""}
         <div class="ex">${esc(w.ex)} ${speakBtn(w.ex, false)}</div><div class="ex-cs">${esc(w.exCs)}</div>
-        ${fresh ? `<div class="kicker">Objeveno · brzy se vrátí jako příšera</div>` : ""}</div>`;
-      bindSpeak(p.querySelector("#wordDetail")); speak(w.en);
+        ${w.mnemo ? `<div class="small" style="margin-top:4px">💡 ${fmtMnemo(w.mnemo)}</div>` : ""}
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px">
+          ${fresh ? `<span class="kicker">Objeveno · uloženo ve Slovíčkách</span>` : `<span class="small soft">Ve Slovíčkách</span>`}
+          <button class="ghost small" id="openWordCard">🃏 Karta</button>
+        </div></div>`;
+      bindSpeak(detail); speak(w.en);
+      on("#openWordCard", "click", () => openCardModal(w, { backTo: "game" }), detail);
       btn.classList.remove("new"); btn.classList.add("known");
       btn.querySelector(".en").textContent = w.en; btn.querySelector(".cs").textContent = w.cs;
       refreshHud();
@@ -1215,31 +1223,103 @@
     return bg;
   }
 
-  // Aréna jako tarotová karta (podle návrhu souboje)
+  // Aréna jako ručně kreslená linorytová deska na čtverečkovaném papíru
   function inkArena(g, bg, boss, H, m) {
     const C = window.INK.colors, t = (H - 72) * 0.5, x0 = 4, y0 = 5, w = 136, h = H - 9;
-    g.fillStyle = "#2c2a31"; g.fillRect(0, 0, 144, H);
-    g.fillStyle = "#17151a"; g.fillRect(x0 + 1.5, y0 + 2, w, h);
-    g.fillStyle = C.PAPER; g.fillRect(x0, y0, w, h);
-    g.strokeStyle = C.INK; g.lineWidth = 1.1; g.strokeRect(x0, y0, w, h); g.lineWidth = 0.35; g.strokeRect(x0 + 2.5, y0 + 2.5, w - 5, h - 5);
-    // svatozář za příšerou
-    const big = Math.min(1.5, Math.max(1, H / 90)), cx = 46, cy = 56 + t - 22 * big, r = Math.min(34, h * 0.42) * Math.min(big, 1.2);
-    g.setLineDash([0.6, 1.6]); g.lineWidth = 0.45;
-    [r, r * 0.8].forEach(rr => { g.beginPath(); g.arc(cx, cy, rr, 0, 7); g.stroke(); });
-    g.setLineDash([]);
-    if (boss) { g.fillStyle = "rgba(217,80,63,.18)"; g.beginPath(); g.arc(cx, cy, r * 0.8, 0, 7); g.fill(); }
-    g.fillStyle = C.INK;
-    [[18, 14], [80, 18], [70, 44], [14, 48], [92, 30], [24, 30]].forEach(([a, b]) => { const y = Math.min(y0 + h - 12, b + t * 0.5); g.beginPath(); g.moveTo(a, y - 1.6); g.lineTo(a + 0.5, y - 0.5); g.lineTo(a + 1.6, y); g.lineTo(a + 0.5, y + 0.5); g.lineTo(a, y + 1.6); g.lineTo(a - 0.5, y + 0.5); g.lineTo(a - 1.6, y); g.lineTo(a - 0.5, y - 0.5); g.fill(); });
-    // podlaha: šrafovaná čára
-    const fy = 58 + t;
-    g.lineWidth = 0.5; g.beginPath(); g.moveTo(x0 + 6, fy); g.lineTo(x0 + w - 6, fy); g.stroke();
-    g.lineWidth = 0.3; for (let x = x0 + 8; x < x0 + w - 6; x += 3) { g.beginPath(); g.moveTo(x, fy + 0.5); g.lineTo(x - 2, fy + 3); g.stroke(); }
-    // štítky: číslo nahoře, místo dole
-    const tab = (x, y, tw, txt, size) => { g.fillStyle = C.PAPER; g.fillRect(x - tw / 2, y - 4, tw, 8); g.strokeStyle = C.INK; g.lineWidth = 0.6; g.strokeRect(x - tw / 2, y - 4, tw, 8); g.fillStyle = C.INK; g.font = `${size}px "Caveat Brush", "Patrick Hand", cursive`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(txt, x, y + 0.4); };
+    let sd = ((m && m.seed) || 7) * 997 + (boss ? 313 : 17);
+    const R = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    const rr = (a, b) => a + R() * (b - a);
+    const rLine = (ax, ay, bx, by, lw, col, rough = 0.45, n = 2) => {
+      const len = Math.hypot(bx - ax, by - ay) || 1, ux = (bx - ax) / len, uy = (by - ay) / len, nx = -uy, ny = ux;
+      g.strokeStyle = col; g.lineCap = "round";
+      for (let s = 0; s < n; s++) {
+        const o1 = rr(0, 1.3 * rough), o2 = rr(0, 1.3 * rough);
+        const x1 = ax - ux * o1 + rr(-0.4, 0.4) * rough, y1 = ay - uy * o1 + rr(-0.4, 0.4) * rough;
+        const x2 = bx + ux * o2 + rr(-0.4, 0.4) * rough, y2 = by + uy * o2 + rr(-0.4, 0.4) * rough;
+        const bow = rr(-0.7, 0.7) * rough;
+        g.lineWidth = lw * (s === 0 ? 1 : 0.6); g.globalAlpha = s === 0 ? 0.96 : 0.68;
+        g.beginPath(); g.moveTo(x1, y1); g.quadraticCurveTo((x1 + x2) / 2 + nx * bow, (y1 + y2) / 2 + ny * bow, x2, y2); g.stroke();
+      }
+      g.globalAlpha = 1;
+    };
+    const rBox = (x, y, bw, bh, fill, lw, stroke, rough = 0.7) => {
+      const pts = [[x + rr(-rough, rough), y + rr(-rough, rough)], [x + bw + rr(-rough, rough), y + rr(-rough, rough)],
+        [x + bw + rr(-rough, rough), y + bh + rr(-rough, rough)], [x + rr(-rough, rough), y + bh + rr(-rough, rough)]];
+      if (fill) { g.fillStyle = fill; g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); g.fill(); }
+      if (stroke) for (let i = 0; i < 4; i++) { const a = pts[i], b = pts[(i + 1) % 4]; rLine(a[0], a[1], b[0], b[1], lw, stroke, rough, 2); }
+    };
+    const rGear = (cx, cy, rad, teeth, alpha) => {
+      g.save(); g.translate(cx, cy); g.rotate(rr(0, 0.4)); g.globalAlpha = alpha;
+      const pts = [];
+      for (let i = 0; i < teeth * 2; i++) {
+        const a1 = (i / (teeth * 2)) * 6.283, a2 = ((i + 0.72) / (teeth * 2)) * 6.283, r0 = i % 2 ? rad * 0.78 : rad;
+        pts.push([Math.cos(a1) * r0, Math.sin(a1) * r0], [Math.cos(a2) * r0, Math.sin(a2) * r0]);
+      }
+      for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; rLine(a[0], a[1], b[0], b[1], 0.55, C.INK, 0.4, 1); }
+      g.strokeStyle = C.INK; g.lineWidth = 0.5; g.beginPath(); g.arc(0, 0, rad * 0.34, 0, 7); g.stroke();
+      g.restore();
+    };
+
+    g.fillStyle = "#25232a"; g.fillRect(0, 0, 144, H);
+    // Tvrdý posunutý stín + křivá deska
+    g.save();
+    g.translate(x0 + w / 2, y0 + h / 2); g.rotate(boss ? 0.008 : -0.01); g.translate(-w / 2, -h / 2);
+    rBox(1.8, 2.2, w, h, boss ? "#591d17" : "#110f14", 0, null, 0.9);
+    rBox(0, 0, w, h, C.PAPER, 0, null, 0.9);
+
+    // Ručně linkovaný čtverečkovaný papír uvnitř bojové desky
+    g.save(); g.beginPath(); g.rect(1.5, 1.5, w - 3, h - 3); g.clip();
+    g.strokeStyle = "rgba(75, 98, 118, 0.22)"; g.lineWidth = 0.32;
+    for (let gx = 6; gx < w; gx += 6) {
+      g.beginPath(); let cx = gx + rr(-0.25, 0.25); g.moveTo(cx, 0);
+      for (let gy = 14; gy <= h + 14; gy += 14) { cx += rr(-0.2, 0.2); g.lineTo(cx, gy); }
+      g.stroke();
+    }
+    for (let gy = 6; gy < h; gy += 6) {
+      g.beginPath(); let cy = gy + rr(-0.25, 0.25); g.moveTo(0, cy);
+      for (let gx = 14; gx <= w + 14; gx += 14) { cy += rr(-0.2, 0.2); g.lineTo(gx, cy); }
+      g.stroke();
+    }
+    // Asymetrické ruční šrafování v protilehlých rozích
+    for (let i = 0; i < 8; i++) rLine(2, 3 + i * 2.5, 14 - i * 1.4, 2, 0.32, "rgba(21,19,24,.22)", 0.3, 1);
+    for (let i = 0; i < 8; i++) rLine(w - 22 + i * 2.5, h - 2, w - 2, h - 14 + i * 1.4, 0.32, "rgba(21,19,24,.22)", 0.3, 1);
+
+    // Ruční ozubená kola a aura za příšerou
+    const big = Math.min(1.5, Math.max(1, H / 90)), cx = 42, cy = 50 + t - 20 * big;
+    if (boss) {
+      g.fillStyle = "rgba(212, 75, 58, 0.16)"; g.beginPath(); g.arc(cx, cy, 22 * Math.min(big, 1.25), 0, 7); g.fill();
+      g.strokeStyle = C.RED; g.lineWidth = 0.55; g.beginPath(); g.arc(cx, cy, 22 * Math.min(big, 1.25), 0, 7); g.stroke();
+      rGear(cx - 19, cy - 13, 15, 10, 0.34);
+      rGear(cx + 21, cy - 14, 12, 9, 0.28);
+      rGear(cx + 2, cy + 4, 22, 13, 0.16);
+    } else {
+      rGear(cx - 4, cy - 2, 17, 10, 0.22);
+      g.strokeStyle = "rgba(21,19,24,.22)"; g.setLineDash([1.2, 1.8]); g.lineWidth = 0.4;
+      g.beginPath(); g.arc(cx - 2, cy - 2, 22, 0, 7); g.stroke(); g.setLineDash([]);
+    }
+    // Hrubá ručně šrafovaná podlaha
+    const fy = 53 + t;
+    rLine(4, fy, w - 5, fy + 0.8, 0.75, C.INK, 0.5, 2);
+    for (let fx = 6; fx < w - 6; fx += rr(2.5, 4.8)) rLine(fx, fy + 0.5, fx - rr(1.2, 2.8), fy + rr(2.2, 4.4), 0.36, C.INK, 0.3, 1);
+    g.restore();
+
+    // Hrubý dvojitý tušový rámeček s přetaženými rohy
+    rBox(0, 0, w, h, null, 0.95, C.INK, 0.85);
+    rBox(2, 2, w - 4, h - 4, null, 0.32, C.INK, 0.55);
+
+    // Křivé štítky (římské číslo nahoře, místo dole) písmem Caveat Brush
+    const tab = (tx, ty, tw, txt, size, rot) => {
+      g.save(); g.translate(tx, ty); g.rotate(rot);
+      rBox(-tw / 2, -4, tw, 8, C.PAPER, 0.65, C.INK, 0.45);
+      g.fillStyle = C.INK; g.font = `${size}px "Caveat Brush", "Patrick Hand", cursive`;
+      g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(txt, 0, 0.4);
+      g.restore();
+    };
     const roman = ["I", "II", "III", "IV", "V", "VI", "VII"][Math.max(0, (m.episode || 1) - 1)] || "I";
-    tab(72, y0, 16, roman, 6);
+    tab(w * 0.44, 0, 15, boss ? "III" : roman, 6.2, -0.04);
     const place = String(m.name || "").toUpperCase();
-    tab(108, y0 + h, Math.max(30, place.length * 3.6 + 8), place, 5.5);
+    tab(w - 30, h, Math.max(30, place.length * 3.5 + 8), place, 5.4, 0.025);
+    g.restore();
     return bg;
   }
 
@@ -1284,7 +1364,8 @@
     if (battle.run) { const hh = RUNX.hearts(); battle.hearts = hh.hp; battle.max = hh.max; }
     const title = cfg.exam ? `👑 Zkouška epizody ${cfg.exam}` : cfg.title ? esc(cfg.title) : battle.run && cfg.elite ? "💀 Elita" : cfg.train ? `⚔️ Trénink: ${cfg.train === "listen" ? "poslech" : "gramatika"}` : "⚔️ Souboj";
     battle.topic = cfg.topic || null;
-    h(`<section class="screen fit battle ${cfg.exam ? "boss" : ""}">
+    const isBoss = !!(cfg.exam || cfg.bossPool);
+    h(`<section class="screen fit battle ${isBoss ? "boss" : ""}">
       <div class="b-top"><b>${title}</b><span id="hearts"></span><span id="combo" class="gold"></span><button class="ghost small" id="flee">${cfg.exam ? "Ukončit" : "Ustoupit"}</button></div>
       <div class="b-scene" id="scene"><canvas id="bcv"></canvas></div>
       <div class="tbar" id="tbar" ${timerLevel() ? "" : "hidden"}><i id="tfill"></i></div>
@@ -1302,7 +1383,7 @@
       const nh = r.width ? Math.max(56, Math.min(220, Math.round(144 * r.height / r.width))) : 72;
       if (bg && nh === VH) return;
       VH = nh; cv.width = 144 * BQ; cv.height = VH * BQ; ctx.imageSmoothingEnabled = !!window.INK;
-      bg = battleBg(!!cfg.exam, VH);
+      bg = battleBg(isBoss, VH);
     };
     fit();
     if (window.ResizeObserver) new ResizeObserver(fit).observe(scene);
@@ -1317,7 +1398,7 @@
       }
       if (!battle) return;
       ctx.setTransform(BQ, 0, 0, BQ, B.shake > now ? (Math.random() - 0.5) * 2 * BQ : 0, 0);
-      ctx.fillStyle = window.INK ? "#2c2a31" : "#000"; ctx.fillRect(-4, 0, 152, VH);
+      ctx.fillStyle = window.INK ? "#25232a" : "#000"; ctx.fillRect(-4, 0, 152, VH);
       ctx.drawImage(bg, 0, 0, 144, VH);
       ctx.translate(0, Math.round((VH - 72) * (window.INK ? 0.5 : 0.85)));
       const big = window.INK ? Math.min(1.5, Math.max(1, VH / 90)) : 1;
@@ -1328,20 +1409,34 @@
         ctx.globalAlpha = f.state === "alive" ? 1 : Math.max(0, 1 - (now - f.t) / 600);
         if (f.state !== "alive" && ctx.globalAlpha <= 0) { f.state = "gone"; ctx.globalAlpha = 1; return; }
         const base = f.base || 56;
-        ctx.fillStyle = "rgba(29,27,32,.35)"; ctx.beginPath(); ctx.ellipse(f.x, base, m.boss ? 18 : 9, 3, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = "rgba(21,19,24,.3)"; ctx.beginPath(); ctx.ellipse(f.x, base, m.boss ? 18 : 9, 3, 0, 0, 7); ctx.fill();
         const scale = (m.boss ? 2.8 * big : 1.6 * Math.min(big, 1.25)) * (i === B.cur && f.state === "alive" && !m.boss ? 1.1 : 1);
         const w = 16 * scale;
         ctx.drawImage(img, f.x - w / 2, base - w + bob, w, w);
-        if (f.hit > now) { if (window.INK) { ctx.globalAlpha = 0.55; ctx.fillStyle = "#d9503f"; ctx.beginPath(); ctx.arc(f.x, base - w / 2 + bob, w * 0.45, 0, 7); ctx.fill(); ctx.globalAlpha = 1; ctx.drawImage(img, f.x - w / 2 + Math.sin(now / 20) * 1.5, base - w + bob, w, w); } else { ctx.globalCompositeOperation = "lighter"; ctx.drawImage(img, f.x - w / 2, base - w + bob, w, w); ctx.globalCompositeOperation = "source-over"; } }
+        if (f.hit > now) { if (window.INK) { ctx.globalAlpha = 0.55; ctx.fillStyle = "#d44b3a"; ctx.beginPath(); ctx.arc(f.x, base - w / 2 + bob, w * 0.45, 0, 7); ctx.fill(); ctx.globalAlpha = 1; ctx.drawImage(img, f.x - w / 2 + Math.sin(now / 20) * 1.5, base - w + bob, w, w); } else { ctx.globalCompositeOperation = "lighter"; ctx.drawImage(img, f.x - w / 2, base - w + bob, w, w); ctx.globalCompositeOperation = "source-over"; } }
         ctx.globalAlpha = 1;
         if (f.state === "alive") {
-          if (f.max > 6) { ctx.fillStyle = "#1d1b20"; ctx.fillRect(f.x - 21, base + 3, 42, 5); ctx.fillStyle = "#eadcbf"; ctx.fillRect(f.x - 20, base + 4, 40, 3); ctx.fillStyle = "#d9503f"; ctx.fillRect(f.x - 20, base + 4, Math.round(40 * f.hp / f.max), 3); }
-          else if (f.max > 1) for (let j = 0; j < f.max; j++) { ctx.fillStyle = "#1d1b20"; ctx.fillRect(f.x - f.max * 2 + j * 4 - 1, base + 3, 5, 4); ctx.fillStyle = j < f.hp ? "#d9503f" : "#eadcbf"; ctx.fillRect(f.x - f.max * 2 + j * 4, base + 4, 3, 2); }
-          if (i === B.cur && B.foes.length > 1) { const ay = Math.max(1, base - w - 6) + Math.sin(now / 200) * 1.5; ctx.beginPath(); ctx.moveTo(f.x - 3.5, ay - 1); ctx.lineTo(f.x + 3.5, ay - 1); ctx.lineTo(f.x, ay + 4); ctx.closePath(); ctx.fillStyle = "#f2c03c"; ctx.fill(); ctx.lineWidth = 0.6; ctx.strokeStyle = "#1d1b20"; ctx.stroke(); }
+          if (f.max > 6) { ctx.fillStyle = "#151318"; ctx.fillRect(f.x - 21, base + 3, 42, 5); ctx.fillStyle = "#e9dbbc"; ctx.fillRect(f.x - 20, base + 4, 40, 3); ctx.fillStyle = "#d44b3a"; ctx.fillRect(f.x - 20, base + 4, Math.round(40 * f.hp / f.max), 3); }
+          else if (f.max > 1) for (let j = 0; j < f.max; j++) { ctx.fillStyle = "#151318"; ctx.fillRect(f.x - f.max * 2 + j * 4 - 1, base + 3, 5, 4); ctx.fillStyle = j < f.hp ? "#d44b3a" : "#e9dbbc"; ctx.fillRect(f.x - f.max * 2 + j * 4, base + 4, 3, 2); }
+          if (i === B.cur && B.foes.length > 1) { const ay = Math.max(1, base - w - 6) + Math.sin(now / 200) * 1.5; ctx.beginPath(); ctx.moveTo(f.x - 3.5, ay - 1); ctx.lineTo(f.x + 3.5, ay - 1); ctx.lineTo(f.x, ay + 4); ctx.closePath(); ctx.fillStyle = "#f0be38"; ctx.fill(); ctx.lineWidth = 0.6; ctx.strokeStyle = "#151318"; ctx.stroke(); }
         }
       });
-      if (window.INK) { ctx.fillStyle = "#17151a"; ctx.fillRect(108.5, 20.5, 28, 42); ctx.fillStyle = "#eadcbf"; ctx.fillRect(107, 19, 28, 42); ctx.strokeStyle = "#1d1b20"; ctx.lineWidth = 0.7; ctx.strokeRect(107, 19, 28, 42); ctx.lineWidth = 0.3; ctx.strokeRect(108.5, 20.5, 25, 39); }
-      ctx.fillStyle = "rgba(29,27,32,.35)"; ctx.beginPath(); ctx.ellipse(122, 58, 8, 2, 0, 0, 7); ctx.fill();
+      if (window.INK) {
+        // Křivě nalepená kartička Poutnice s páskami (a červenou pečetí u bosse)
+        ctx.save();
+        ctx.translate(121, 40); ctx.rotate(isBoss ? 0.06 : -0.04);
+        ctx.fillStyle = "rgba(17,15,20,.65)"; ctx.fillRect(-13, -19.5, 28, 42);
+        ctx.fillStyle = "#e9dbbc"; ctx.fillRect(-14.5, -21, 28, 42);
+        ctx.fillStyle = "#f5edd9"; ctx.fillRect(-13, -19.5, 25, 39);
+        ctx.strokeStyle = "#151318"; ctx.lineWidth = 0.8; ctx.strokeRect(-14.5, -21, 28, 42);
+        ctx.lineWidth = 0.35; ctx.strokeRect(-13, -19.5, 25, 39);
+        // kousky lepicí pásky v horních rozích
+        const tape = (tx, ty, a) => { ctx.save(); ctx.translate(tx, ty); ctx.rotate(a); ctx.fillStyle = "rgba(232,215,175,.88)"; ctx.fillRect(-4.5, -1.4, 9, 2.8); ctx.strokeStyle = "rgba(21,19,24,.45)"; ctx.lineWidth = 0.3; ctx.strokeRect(-4.5, -1.4, 9, 2.8); ctx.restore(); };
+        tape(-9, -20.5, -0.45); tape(9.5, -20, 0.38);
+        if (isBoss) { ctx.fillStyle = "#d44b3a"; ctx.strokeStyle = "#151318"; ctx.lineWidth = 0.5; ctx.beginPath(); ctx.arc(0, 19.5, 2.8, 0, 7); ctx.fill(); ctx.stroke(); }
+        ctx.restore();
+      }
+      ctx.fillStyle = "rgba(21,19,24,.28)"; ctx.beginPath(); ctx.ellipse(121, 57, 7.5, 1.8, 0, 0, 7); ctx.fill();
       const lunge = B.lunge > now ? -6 : 0, walk = B.lunge > now ? 1 : 0;
       ctx.drawImage(window.ART.charSprite("hero", "left", walk), 109 + lunge, 22 + (Math.floor(now / 500) % 2) * 0.5, 24, 36);
       for (let i = B.fx.length - 1; i >= 0; i--) {
@@ -1736,14 +1831,323 @@
     show();
   }
 
+  // ---------- Slovíčka (tarotová sbírka karet, otáčecí karta, FSRS dril) ----------
+  let vocabFilter = "all";
+  const DECK_LIST = () => window.WORD_DECKS || [];
+  function masteryStars(c) {
+    if (!c || !c.s) return 0;
+    if (c.s < 1) return 1;
+    if (c.s < 3) return 2;
+    if (c.s < 7) return 3;
+    if (c.s < 21) return 4;
+    return 5;
+  }
+  function masteryLabel(c) {
+    return ["Nové", "Učím se", "Rozpoznávám", "Znám docela", "Už to znáš", "Osvojeno"][masteryStars(c)];
+  }
+  function starsHtml(n) {
+    return `<span class="stars">${"★".repeat(n)}<span class="off" style="opacity:.24;color:var(--ink)">${"★".repeat(5 - n)}</span></span>`;
+  }
+  function formatDue(c) {
+    if (!c) return "neuloženo";
+    const ms = c.due - Date.now();
+    if (ms <= 0) return "teď";
+    if (ms < 60 * 60000) return "za " + Math.max(1, Math.round(ms / 60000)) + " min";
+    if (ms < DAY) return "za " + Math.round(ms / (60 * 60000)) + " hod";
+    return "za " + Math.round(ms / DAY) + " d";
+  }
+  function fmtMnemo(txt) {
+    return esc(txt).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\*(.+?)\*/g, "<i>$1</i>");
+  }
+  function cardArtHtml(w) {
+    if (w.spr) return `<img src="sprites/animal_${esc(w.spr)}.png" alt="${esc(w.en)}">`;
+    if (w.icon) return esc(w.icon);
+    if (w.topic === "time") return "🕰️";
+    if (w.layer === 1) return "🏮";
+    if (w.layer === 2) return "🏛️";
+    return "✦";
+  }
+  function deckBadgeName(w) {
+    const dk = DECK_LIST().find(d => d.id === w.deck);
+    if (dk) return dk.icon + " " + dk.name;
+    if (w.topic === "time") return "🕰️ Čas";
+    if (w.layer === 1) return "🏮 Hostinec";
+    if (w.layer === 2) return "🏛️ Radnice";
+    return "📘 Slovník";
+  }
+  function ensureCardSaved(w) {
+    if (!w || S.cards[w.id]) return false;
+    S.cards[w.id] = { first: Date.now(), due: Date.now() + 2 * 60000 };
+    act(); save(); addXp(5, "Karta uložena!"); buzz("ok");
+    return true;
+  }
+  function showAnimal(o) {
+    const w = wordById(o.wordId);
+    if (!w) return showObject(o);
+    const isNew = ensureCardSaved(w);
+    if (game) game.sync();
+    refreshHud();
+    speak(w.en);
+    sheetMode = "card";
+    openCardModal(w, {
+      isNew,
+      line: o.line,
+      backTo: "game",
+      onClose: () => { if (game) idleSheet(); }
+    });
+  }
+  function openCardModal(w, opts) {
+    opts = opts || {};
+    document.querySelectorAll(".card-overlay").forEach(el => el.remove());
+    let flipped = !!opts.startBack;
+    const overlay = document.createElement("div");
+    overlay.className = "card-overlay";
+    document.body.appendChild(overlay);
+
+    const close = () => {
+      document.removeEventListener("keydown", onKey);
+      overlay.remove();
+      if (opts.onClose) opts.onClose();
+    };
+    const onKey = (e) => {
+      if (e.key === "Escape") close();
+      else if (e.key === " " && document.body.contains(overlay)) { e.preventDefault(); flipped = !flipped; render(); }
+    };
+    document.addEventListener("keydown", onKey);
+    overlay.addEventListener("click", (e) => { if (e.target === overlay) close(); });
+
+    function render() {
+      const c = S.cards[w.id];
+      const st = masteryStars(c);
+      const badge = opts.isNew ? "✦ Nová karta uložena!" : deckBadgeName(w);
+      overlay.innerHTML = `<div class="flip-wrap">
+        <div class="flip-card" id="modalCard" role="button" tabindex="0" aria-label="Otočit kartu">
+          <div class="fc-badge">${esc(badge)}</div>
+          ${!flipped ? `
+            <div class="fc-art">${cardArtHtml(w)}</div>
+            <div class="fc-en">${esc(w.en)}</div>
+            ${w.sound ? `<div class="fc-sound">„${esc(w.sound)}“</div>` : ""}
+            <div class="play-row">${speakBtn(w.en)}</div>
+            ${opts.line ? `<div class="small soft">${esc(opts.line)}</div>` : ""}
+            <div class="fc-mastery">${c ? `${starsHtml(st)} · ${masteryLabel(c)}` : "Karta ještě není ve Slovíčkách"}</div>
+          ` : `
+            <div class="fc-cs">${esc(w.cs)}</div>
+            <div class="small soft">${esc(w.en)} ${speakBtn(w.en, false)}</div>
+            ${(w.ipa || w.pron) ? `<div class="fc-pron">${w.ipa ? `<span>${esc(w.ipa)}</span>` : ""}${w.pron ? `<span>čte se: <b>${esc(w.pron)}</b></span>` : ""}</div>` : ""}
+            <div class="fc-ex"><div>${esc(w.ex)} ${speakBtn(w.ex, false)}</div><small>${esc(w.exCs)}</small></div>
+            ${w.mnemo ? `<div class="fc-mnemo">💡 ${fmtMnemo(w.mnemo)}</div>` : ""}
+            <div class="fc-mastery">${c ? `${starsHtml(st)} · ${masteryLabel(c)} · další: ${formatDue(c)}` : "Ulož si kartu a procvičuj ji v drilu."}</div>
+          `}
+        </div>
+      </div>
+      <div class="flip-hint">Klepni na kartu a otoč ji (${flipped ? "přední strana" : "zadní strana"})</div>
+      <div class="flip-actions">
+        <button class="ghost" id="mcFlip">🔄 ${flipped ? "Přední strana" : "Otočit kartu"}</button>
+        ${!c ? `<button class="primary" id="mcSave">+ Uložit do Slovíček</button>` : `<button class="primary" id="mcDrill">🎯 Procvičit hned</button>`}
+        <button class="ghost small" id="mcClose">Zavřít</button>
+      </div>`;
+      bindSpeak(overlay);
+      const cardEl = overlay.querySelector("#modalCard");
+      cardEl.onclick = () => { flipped = !flipped; render(); };
+      overlay.querySelector("#mcFlip").onclick = () => { flipped = !flipped; render(); };
+      overlay.querySelector("#mcClose").onclick = close;
+      const saveBtn = overlay.querySelector("#mcSave");
+      if (saveBtn) saveBtn.onclick = () => { ensureCardSaved(w); opts.isNew = true; if (opts.onChange) opts.onChange(); render(); };
+      const drillBtn = overlay.querySelector("#mcDrill");
+      if (drillBtn) drillBtn.onclick = () => {
+        const backTo = opts.backTo || (game ? "game" : "vocab");
+        close();
+        go("vocabDrill", { ids: [w.id], title: w.en, backTo });
+      };
+    }
+    render();
+  }
+
+  function vocabWordsFor(filter) {
+    const all = allWords();
+    if (filter === "all") return all;
+    if (filter === "due") return dueIds().map(wordById).filter(Boolean);
+    if (filter === "l1") return all.filter(w => w.layer === 1);
+    if (filter === "l2") return all.filter(w => w.layer === 2);
+    if (filter === "time") return all.filter(w => w.topic === "time");
+    return all.filter(w => w.deck === filter);
+  }
+  screens.vocab = (filterArg) => {
+    if (typeof filterArg === "string") vocabFilter = filterArg;
+    const all = allWords();
+    const savedCount = all.filter(w => S.cards[w.id]).length;
+    const masteredCount = all.filter(w => masteryStars(S.cards[w.id]) >= 4).length;
+    const dueList = dueIds();
+    const now = Date.now();
+    const list = vocabWordsFor(vocabFilter);
+    const dkObj = DECK_LIST().find(d => d.id === vocabFilter);
+
+    const chips = [
+      { id: "all", label: "Vše" },
+      { id: "due", label: "K opakování", due: dueList.length }
+    ].concat(DECK_LIST().map(d => ({ id: d.id, label: `${d.icon} ${d.name}` }))).concat([
+      { id: "l1", label: "🏮 Hostinec" },
+      { id: "l2", label: "🏛️ Radnice" },
+      { id: "time", label: "🕰️ Čas" }
+    ]);
+
+    const dueInList = list.filter(w => S.cards[w.id] && S.cards[w.id].due <= now);
+    const savedInList = list.filter(w => S.cards[w.id]);
+    const collectibleInList = list.filter(w => w.layer === 0 && w.deck);
+    const drillIds = (dueInList.length ? dueInList : savedInList.length ? savedInList : collectibleInList)
+      .slice(0, 12).map(w => w.id);
+
+    h(`<section class="screen vocab">
+      ${back("menu", "Menu")}
+      <h1>Slovíčka</h1>
+      <div class="panel vocab-stats">
+        <div><b>Objeveno ${savedCount} / ${all.length}</b><div class="small soft">Osvojeno (4–5★): ${masteredCount} · K opakování: ${dueList.length}</div></div>
+        <button class="primary" id="startDrill" ${drillIds.length ? "" : "disabled"}>🎯 Drilovat (${drillIds.length})</button>
+      </div>
+      <div class="vocab-filters">${chips.map(ch => `<button class="vocab-chip ${vocabFilter === ch.id ? "on" : ""}" data-f="${ch.id}">${ch.label}${ch.due ? `<span class="due-dot">${ch.due}</span>` : ""}</button>`).join("")}</div>
+      ${dkObj ? `<p class="small soft">${esc(dkObj.desc)}</p>` : ""}
+      ${!list.length ? `<div class="panel"><p class="soft">Tady zatím žádná slovíčka nejsou.</p></div>` : `
+        <div class="tarot-grid">${list.map((w, i) => {
+          const c = S.cards[w.id];
+          const isCollectible = w.layer === 0 && !!w.deck;
+          const isDue = !!(c && c.due <= now);
+          if (!c && !isCollectible) {
+            return `<button class="tcard locked" data-wid="${esc(w.id)}" data-locked="1">
+              <span class="tcard-num">${i + 1}</span>
+              <div class="tcard-art">?</div>
+              <div class="tcard-en">objev ve světě</div>
+            </button>`;
+          }
+          if (!c && isCollectible) {
+            return `<button class="tcard locked" data-wid="${esc(w.id)}">
+              <span class="tcard-num">${i + 1}</span>
+              <div class="tcard-art">${cardArtHtml(w)}</div>
+              <div class="tcard-en">${esc(w.en)}</div>
+              <div class="small" style="font-size:.7rem;color:#c9bda5">klepni a ulož</div>
+            </button>`;
+          }
+          const st = masteryStars(c);
+          return `<button class="tcard" data-wid="${esc(w.id)}">
+            <span class="tcard-num">${i + 1}</span>
+            ${isDue ? `<span class="tcard-due" title="K opakování">!</span>` : ""}
+            <div class="tcard-art">${cardArtHtml(w)}</div>
+            <div class="tcard-en">${esc(w.en)}</div>
+            <div class="tcard-stars">${"★".repeat(st)}<span class="off">${"★".repeat(5 - st)}</span></div>
+          </button>`;
+        }).join("")}</div>
+      `}
+    </section>`);
+    bindBack();
+    on(".vocab-chip", "click", e => screens.vocab(e.currentTarget.dataset.f));
+    on("#startDrill", "click", () => {
+      if (!drillIds.length) return;
+      const chip = chips.find(ch => ch.id === vocabFilter);
+      go("vocabDrill", { ids: shuffle(drillIds), title: chip ? chip.label : "Slovíčka", backTo: "vocab", filter: vocabFilter });
+    });
+    on(".tcard", "click", e => {
+      const btn = e.currentTarget;
+      if (btn.dataset.locked) return toast("Tohle slovíčko najdeš při průzkumu světa.");
+      const w = wordById(btn.dataset.wid);
+      if (!w) return;
+      speak(w.en);
+      openCardModal(w, { backTo: "vocab", onChange: () => screens.vocab(vocabFilter) });
+    });
+  };
+
+  screens.vocabDrill = (cfg) => {
+    cfg = cfg || {};
+    const initIds = (cfg.ids || []).filter(wordById);
+    const backTo = cfg.backTo || "vocab";
+    if (!initIds.length) { toast("Žádné karty k procvičení."); return go(backTo); }
+    let queue = initIds.slice(), done = 0, again = 0, flipped = false;
+
+    function render() {
+      if (!queue.length) {
+        buzz("win");
+        h(`<section class="screen">
+          ${back(backTo, backTo === "game" ? "Zpět do hry" : "Slovíčka")}
+          <h1>Dril hotový!</h1>
+          <div class="panel" style="text-align:center">
+            <div style="font-size:3rem">🃏</div>
+            <h2>${esc(cfg.title || "Slovíčka")}</h2>
+            <p>Zvládnuto karet: <b>${done}</b>${again ? ` · K dalšímu zopakování: <b>${again}</b>` : ""}</p>
+            <div class="two" style="margin-top:14px">
+              <button class="primary" id="drillAgain">🔄 Drilovat znovu</button>
+              <button class="ghost" id="drillDone">← Hotovo</button>
+            </div>
+          </div>
+        </section>`);
+        bindBack();
+        on("#drillAgain", "click", () => { queue = shuffle(initIds); done = 0; again = 0; flipped = false; render(); });
+        on("#drillDone", "click", () => go(backTo, cfg.filter));
+        return;
+      }
+      const w = wordById(queue[0]);
+      const c = S.cards[w.id];
+      const st = masteryStars(c);
+      h(`<section class="screen" style="display:flex;flex-direction:column;align-items:center">
+        <div style="width:100%;display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          ${back(backTo, backTo === "game" ? "Zpět do hry" : "Slovíčka")}
+          <span class="soft small">${esc(cfg.title || "Dril")} · zbývá ${queue.length}</span>
+        </div>
+        <div class="flip-wrap" style="margin-top:14px">
+          <div class="flip-card" id="drillCard" role="button" tabindex="0">
+            <div class="fc-badge">${done + 1} / ${done + queue.length}</div>
+            ${!flipped ? `
+              <div class="fc-art">${cardArtHtml(w)}</div>
+              <div class="fc-en">${esc(w.en)}</div>
+              ${w.sound ? `<div class="fc-sound">„${esc(w.sound)}“</div>` : ""}
+              <div class="play-row">${speakBtn(w.en)}</div>
+              <div class="fc-mastery">${c ? `${starsHtml(st)} · ${masteryLabel(c)}` : "Nová karta"}</div>
+            ` : `
+              <div class="fc-cs">${esc(w.cs)}</div>
+              <div class="small soft">${esc(w.en)} ${speakBtn(w.en, false)}</div>
+              ${(w.ipa || w.pron) ? `<div class="fc-pron">${w.ipa ? `<span>${esc(w.ipa)}</span>` : ""}${w.pron ? `<span>čte se: <b>${esc(w.pron)}</b></span>` : ""}</div>` : ""}
+              <div class="fc-ex"><div>${esc(w.ex)} ${speakBtn(w.ex, false)}</div><small>${esc(w.exCs)}</small></div>
+              ${w.mnemo ? `<div class="fc-mnemo">💡 ${fmtMnemo(w.mnemo)}</div>` : ""}
+              <div class="fc-mastery">${c ? `${starsHtml(st)} · ${masteryLabel(c)}` : "Nová karta"}</div>
+            `}
+          </div>
+        </div>
+        <div class="flip-hint" style="margin-top:10px">${flipped ? "Jak dobře jsi to věděl?" : "Klepni na kartu a odhal význam"}</div>
+        <div class="flip-actions" style="margin-top:10px">
+          ${!flipped
+            ? `<button class="primary" id="showAns">Ukázat odpověď</button>`
+            : `<button class="ghost" id="btnAgain">✗ Ještě ne</button><button class="primary" id="btnGood">✓ Věděl jsem</button>`}
+        </div>
+      </section>`);
+      bindBack();
+      bindSpeak($app);
+      if (!flipped) speak(w.en);
+      on("#drillCard", "click", () => { if (!flipped) { flipped = true; render(); } else { flipped = false; render(); } });
+      on("#showAns", "click", () => { flipped = true; render(); });
+      on("#btnAgain", "click", () => {
+        grade(w.id, 1); act(); buzz("bad");
+        again++;
+        const id = queue.shift();
+        queue.push(id);
+        flipped = false; render();
+      });
+      on("#btnGood", "click", () => {
+        grade(w.id, 3); act(); buzz("ok"); addXp(3);
+        done++;
+        queue.shift();
+        flipped = false; render();
+      });
+    }
+    render();
+  };
+
   // ---------- Menu ----------
   screens.menu = () => {
     const lv = level(), ep = EPS[epNow() - 1];
+    const allW = allWords(), savedW = allW.filter(w => S.cards[w.id]).length, dueW = dueIds().length;
     h(`<section class="screen menu">
       ${back("game", "Zpět do hry")}
       <h1>Menu</h1>
       <div class="panel"><b>Úroveň ${lv.lvl} · ${lv.title}</b><span class="soft">${S.xp} XP${S.meta ? ` · ${S.meta.crystals} 💎` : ""} · epizoda ${ep.n}: ${esc(ep.title)}</span></div>
       <div class="list">
+        <button class="list-item" data-go="vocab"><b>🃏 Slovíčka</b><small>Sbírka karet (${savedW}/${allW.length})${dueW ? ` · K opakování: ${dueW}` : " · zvířata, kuchyně, zahrada, dílna, byt"}</small></button>
         <button class="list-item" data-go="tree"><b>🌳 Strom dovedností</b><small>Epizody, uzly, zkoušky a odznaky</small></button>
         <button class="list-item" data-go="book"><b>📘 Kniha kouzel</b><small>Gramatika jako myšlenkové mapy</small></button>
         <button class="list-item" data-go="puzzles"><b>🧩 Sbírka hádanek</b><small>Všechny jazykové hádanky na trénink</small></button>

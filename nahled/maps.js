@@ -130,51 +130,79 @@
     g.fillStyle = "#0a0610"; g.beginPath(); g.ellipse(X + 8, Y + 14, 4, 4, 0, 3.14, 0); g.fill(); g.fillRect(X + 4, Y + 14, 8, 2);
   }
 
-  // ---------- Oakvale (venku) ----------
+  // ---------- Oakvale (venku, vzdušnější uspořádání 34×34) ----------
   function townTiles() {
-    const t = tools(grid(24, 26, "."));
-    for (let x = 0; x < 24; x++) { t.set(x, 0, x % 5 === 2 ? "P" : "T"); t.set(x, 25, x % 4 === 1 ? "P" : "T"); }
-    for (let y = 0; y < 26; y++) { t.set(0, y, y % 4 === 1 ? "P" : "T"); t.set(23, y, y % 4 === 3 ? "P" : "T"); }
-    t.rect(11, 0, 2, 7, "p");
-    t.rect(3, 7, 18, 5, "c"); t.set(4, 6, "c"); t.set(18, 6, "c");
-    t.rect(11, 12, 2, 8, "c");
-    t.rect(4, 17, 8, 1, "p"); t.rect(13, 17, 6, 1, "p");
-    t.rect(1, 20, 22, 2, "w"); t.rect(11, 20, 2, 2, "b");
-    t.rect(11, 22, 2, 4, "p");
-    [[2, 7], [21, 8], [1, 12], [9, 12], [14, 12], [21, 11], [6, 19], [17, 19], [3, 23], [19, 23], [8, 2], [13, 3], [9, 18], [20, 6]].forEach(([x, y]) => t.set(x, y, ","));
-    [[1, 6], [22, 6], [8, 12], [15, 12], [2, 18], [21, 18], [5, 23], [18, 23]].forEach(([x, y]) => t.set(x, y, "o"));
-    [[2, 11], [21, 12], [7, 23], [16, 23], [1, 19], [22, 19], [9, 3], [14, 4]].forEach(([x, y]) => t.set(x, y, "T"));
-    [[20, 23], [4, 24], [21, 3]].forEach(([x, y]) => t.set(x, y, "r"));
-    t.rect(8, 15, 2, 1, "f"); t.rect(13, 15, 2, 1, "f");
+    const W = 34, H = 34;
+    const t = tools(grid(W, H, "."));
+    // Lesní okraj dokola
+    for (let x = 0; x < W; x++) { t.set(x, 0, x % 5 === 2 ? "P" : "T"); t.set(x, H - 1, x % 4 === 1 ? "P" : "T"); }
+    for (let y = 0; y < H; y++) { t.set(0, y, y % 4 === 1 ? "P" : "T"); t.set(W - 1, y, y % 4 === 3 ? "P" : "T"); }
+    // Severní cesta do lesa
+    t.rect(16, 0, 2, 8, "p");
+    // Prostorné centrální náměstí kolem kašny
+    t.rect(11, 8, 12, 8, "c");
+    // Cesty k budovám (velkorysé odstupy!)
+    t.rect(5, 7, 1, 2, "c"); t.rect(5, 8, 6, 1, "c"); // k hostinci
+    t.rect(26, 7, 1, 2, "c"); t.rect(23, 8, 4, 1, "c"); // k cechu
+    t.rect(16, 16, 2, 10, "c"); // hlavní cesta na jih k mostu
+    t.rect(5, 24, 11, 1, "p"); // k Hodinové věži
+    t.rect(18, 23, 10, 1, "p"); // ke kovárně
+    // Pastvina vlevo s dřevěným plotem (ovce, kravička, oslík)
+    t.rect(2, 9, 8, 1, "f"); t.rect(2, 17, 6, 1, "f"); t.rect(9, 10, 1, 7, "f");
+    t.set(8, 17, "."); t.set(9, 14, "."); // otevřená vrátka na pastvinu
+    // Řeka na jihu a dřevěný most
+    t.rect(1, 26, W - 2, 2, "w");
+    t.rect(16, 26, 2, 2, "b");
+    t.rect(16, 28, 2, 6, "p");
+    // Rozptýlené květiny, keře, stromy a kameny pro přírodní rytmus
+    [[3, 11], [6, 13], [4, 15], [11, 4], [20, 4], [22, 11], [30, 9], [31, 14], [12, 19], [21, 19], [11, 22], [22, 21],
+     [5, 30], [10, 31], [23, 30], [28, 31], [14, 29], [20, 29]].forEach(([x, y]) => t.set(x, y, ","));
+    [[1, 7], [32, 7], [1, 18], [32, 18], [10, 2], [21, 2], [11, 25], [22, 25], [3, 29], [30, 29], [13, 32], [21, 32]].forEach(([x, y]) => t.set(x, y, "o"));
+    [[1, 2], [1, 24], [32, 2], [32, 13], [32, 24], [8, 30], [26, 30], [12, 2], [13, 5], [20, 17]].forEach(([x, y]) => t.set(x, y, "T"));
+    [[31, 4], [2, 31], [29, 25]].forEach(([x, y]) => t.set(x, y, "r"));
     return t.out();
   }
 
   const MAPS = {
     town: {
-      id: "town", name: "Oakvale", sub: "Městečko u řeky", safe: true, tiles: townTiles(), start: [11, 23], water: true, snow: true, seed: 3,
+      id: "town", name: "Oakvale", sub: "Městečko u řeky", safe: true, tiles: townTiles(), start: [16, 30], water: true, snow: true, seed: 3,
       buildings: [
-        { x: 2, y: 1, w: 6, h: 5, roof: "red", sign: "INN", door: 2, lit: true },
-        { x: 15, y: 1, w: 7, h: 5, roof: "blue", wall: "stone", sign: "GUILD", door: 3 },
-        { x: 3, y: 13, w: 5, h: 4, roof: "brown", door: 1 },
-        { x: 15, y: 13, w: 5, h: 4, roof: "red", wall: "stone", door: 3 }
+        { x: 3, y: 2, w: 6, h: 5, roof: "red", sign: "INN", door: 2, lit: true },
+        { x: 23, y: 2, w: 7, h: 5, roof: "blue", wall: "stone", sign: "GUILD", door: 3 },
+        { x: 3, y: 19, w: 5, h: 5, roof: "brown", door: 2 },
+        { x: 24, y: 19, w: 6, h: 4, roof: "red", wall: "stone", door: 3 }
       ],
       objects: [
-        { id: "innDoor", x: 4, y: 5, en: "the Sleepy Fox", cs: "hostinec U Ospalé lišky", door: { to: "inn", x: 4, y: 8, dir: "up" }, line: "Teplé světlo a vůně polévky." },
-        { id: "guildDoor", x: 18, y: 5, en: "the Guild of Healers", cs: "Cech léčitelů", door: { to: "guild", x: 4, y: 7, dir: "up", need: "b1" }, line: "Kamenný dům s modrou střechou." },
-        { id: "houseDoor", x: 4, y: 16, en: "a house", cs: "dům", locked: "Nobody is at home.", lockedCs: "Nikdo není doma.", line: "Zamčené dveře." },
-        { id: "smithDoor", x: 18, y: 16, en: "the smithy", cs: "kovárna", locked: "The smith is in the mountains.", lockedCs: "Kovář je v horách.", line: "Kovárna je zavřená." },
-        { id: "fountain", x: 11, y: 8, w: 2, h: 2, draw: drawFountain, en: "the fountain", cs: "kašna", words: [], line: "Voda v kašně je ledová. Kolem ní je jinovatka." },
-        { id: "board", x: 8, y: 6, spr: "board", board: true, en: "the notice board", cs: "vývěska", words: [], line: "Vývěska s prosbami o pomoc." },
-        { id: "sign", x: 13, y: 22, draw: drawSign, en: "a sign", cs: "ukazatel", say: [{ who: "narrator", en: "South: the King's Road. North: the forest.", cs: "Na jih: Královská cesta. Na sever: les." }], line: "Dřevěný ukazatel." },
-        { id: "guard", x: 12, y: 1, npc: "guard", en: "the guard", cs: "strážný", talk: "guard", line: "Strážný hlídá cestu do lesa." },
-        { id: "crates1", x: 11, y: 1, spr: "crate", en: "crates", cs: "bedny", line: "Bedny zatarasily cestu." },
-        { id: "tom", x: 7, y: 10, npc: "tom", en: "Tom", cs: "Tom, kluk z města", talk: "tom", line: "Kluk se dívá do kašny." },
-        { id: "bren", x: 16, y: 9, npc: "oldman", en: "old Bren", cs: "starý Bren", talk: "bren", line: "Starý muž se opírá o hůl." },
-        { id: "smith", x: 20, y: 17, npc: "smith", en: "Hilda", cs: "Hilda, kovářka", talk: "hilda", line: "Kovářka zamyšleně hledí na hory." },
-        { id: "barrels", x: 8, y: 4, spr: "barrel", en: "barrels", cs: "sudy", line: "Sudy hostince." },
-        { id: "crates2", x: 20, y: 15, spr: "crate", en: "crates", cs: "bedny", line: "Bedny s železem." }
+        { id: "innDoor", x: 5, y: 6, en: "the Sleepy Fox", cs: "hostinec U Ospalé lišky", door: { to: "inn", x: 4, y: 8, dir: "up" }, line: "Teplé světlo a vůně polévky." },
+        { id: "guildDoor", x: 26, y: 6, en: "the Guild of Healers", cs: "Cech léčitelů", door: { to: "guild", x: 4, y: 7, dir: "up", need: "b1" }, line: "Kamenný dům s modrou střechou." },
+        { id: "houseDoor", x: 5, y: 23, en: "a house", cs: "dům", locked: "Nobody is at home.", lockedCs: "Nikdo není doma.", line: "Zamčené dveře." },
+        { id: "smithDoor", x: 27, y: 22, en: "the smithy", cs: "kovárna", locked: "The smith is in the mountains.", lockedCs: "Kovář je v horách.", line: "Kovárna je zavřená." },
+        { id: "fountain", x: 16, y: 11, w: 2, h: 2, draw: drawFountain, en: "the fountain", cs: "kašna", words: [], line: "Voda v kašně je ledová. Kolem ní je jinovatka." },
+        { id: "board", x: 20, y: 7, spr: "board", board: true, en: "the notice board", cs: "vývěska", words: [], line: "Vývěska s prosbami o pomoc." },
+        { id: "sign", x: 18, y: 29, draw: drawSign, en: "a sign", cs: "ukazatel", say: [{ who: "narrator", en: "South: the King's Road. North: the forest.", cs: "Na jih: Královská cesta. Na sever: les." }], line: "Dřevěný ukazatel." },
+        { id: "guard", x: 17, y: 2, npc: "guard", en: "the guard", cs: "strážný", talk: "guard", line: "Strážný hlídá cestu do lesa." },
+        { id: "crates1", x: 15, y: 1, spr: "crate", en: "crates", cs: "bedny", line: "Bedny zatarasily cestu." },
+        { id: "tom", x: 13, y: 13, npc: "tom", en: "Tom", cs: "Tom, kluk z města", talk: "tom", line: "Kluk se dívá do kašny." },
+        { id: "bren", x: 20, y: 12, npc: "oldman", en: "old Bren", cs: "starý Bren", talk: "bren", line: "Starý muž se opírá o hůl." },
+        { id: "smith", x: 29, y: 23, npc: "smith", en: "Hilda", cs: "Hilda, kovářka", talk: "hilda", line: "Kovářka zamyšleně hledí na hory." },
+        { id: "barrels", x: 9, y: 5, spr: "barrel", en: "barrels", cs: "sudy", line: "Sudy hostince." },
+        { id: "crates2", x: 30, y: 21, spr: "crate", en: "crates", cs: "bedny", line: "Bedny s železem." },
+        // Volně pobíhající zvířátka v Oakvale (klepnutí uloží kartu do Slovíček!)
+        { id: "an_hen", spr: "hen", animal: true, wordId: "an-hen", roam: true, range: 3, x: 7, y: 8, en: "a hen", cs: "slepička", line: "Cupitá kolem cesty a zobe zrníčka." },
+        { id: "an_rooster", spr: "rooster", animal: true, wordId: "an-rooster", roam: true, range: 3, x: 11, y: 16, en: "a rooster", cs: "kohout", line: "Pyšně kráčí kolem plotu." },
+        { id: "an_sheep", spr: "sheep", animal: true, wordId: "an-sheep", roam: true, range: 3, x: 4, y: 12, en: "a sheep", cs: "ovce", line: "Klidně se pase na louce." },
+        { id: "an_cow", spr: "cow", animal: true, wordId: "an-cow", roam: true, range: 2, x: 6, y: 15, en: "a cow", cs: "kravička", line: "Líně přežvykuje trávu." },
+        { id: "an_donkey", spr: "donkey", animal: true, wordId: "an-donkey", roam: true, range: 3, x: 3, y: 15, en: "a donkey", cs: "oslík", line: "Stojí s dlouhýma ušima a mile se dívá." },
+        { id: "an_horse", spr: "horse", animal: true, wordId: "an-horse", roam: true, range: 3, x: 26, y: 14, en: "a horse", cs: "koníček", line: "Volně kluše po východní louce." },
+        { id: "an_frog", spr: "frog", animal: true, wordId: "an-frog", roam: true, range: 2, hop: true, x: 14, y: 25, en: "a frog", cs: "žabička", line: "Poskakuje u břehu řeky." },
+        { id: "an_duck", spr: "duck", animal: true, wordId: "an-duck", roam: true, range: 4, swim: true, block: false, x: 21, y: 26, en: "a duck", cs: "kachnička", line: "Plave po klidné vodě u mostu." },
+        { id: "an_dog", spr: "dog", animal: true, wordId: "an-dog", roam: true, range: 3, x: 14, y: 10, en: "a dog", cs: "pejsek", line: "Radostně vrtí ocasem na náměstí." },
+        { id: "an_cat", spr: "cat", animal: true, wordId: "an-cat", roam: true, range: 2, x: 4, y: 7, en: "a cat", cs: "kočička", line: "Vyhřívá se před hostincem." },
+        { id: "an_fox", spr: "fox", animal: true, wordId: "an-fox", roam: true, range: 3, x: 19, y: 4, en: "a fox", cs: "liška", line: "Tichá liška zvědavě nakukuje z kraje lesa." },
+        { id: "an_hedgehog", spr: "hedgehog", animal: true, wordId: "an-hedgehog", roam: true, range: 3, x: 12, y: 30, en: "a hedgehog", cs: "ježek", line: "Šourá se trávou u jižní cesty." },
+        { id: "an_owl", spr: "owl", animal: true, wordId: "an-owl", roam: true, still: true, x: 9, y: 20, en: "an owl", cs: "sova", line: "Klidně sedí poblíž Hodinové věže a mrká." }
       ],
-      exits: [{ x: 11, y: 25, to: "world", tx: 9, ty: 6 }, { x: 12, y: 25, to: "world", tx: 9, ty: 6 }]
+      exits: [{ x: 16, y: 33, to: "world", tx: 9, ty: 6 }, { x: 17, y: 33, to: "world", tx: 9, ty: 6 }]
     },
 
     inn: {
@@ -203,7 +231,7 @@
         { id: "trapdoor", spr: "trapdoor", x: 7, y: 9, under: true, block: false, en: "the trapdoor", cs: "padací dveře do sklepa", cellar: true, line: "Ze sklepa je slyšet škrábání." },
         { id: "chest", spr: "chest", x: 8, y: 9, chest: true, en: "a chest", cs: "truhla", line: "Truhla pro hosty." }
       ],
-      exits: [{ x: 4, y: 9, to: "town", tx: 4, ty: 6, dir: "down" }, { x: 5, y: 9, to: "town", tx: 4, ty: 6, dir: "down" }],
+      exits: [{ x: 4, y: 9, to: "town", tx: 5, ty: 7, dir: "down" }, { x: 5, y: 9, to: "town", tx: 5, ty: 7, dir: "down" }],
       safe: true
     },
 
@@ -275,7 +303,7 @@
         { id: "gpuzzle", spr: "chest", x: 8, y: 8, puzzle: "crossword", en: "a puzzle box", cs: "skříňka s křížovkou", line: "Na víku skříňky je křížovka. Otevře se, když ji vyplníš." },
         { id: "gclient", draw: drawNotes, x: 8, y: 4, puzzle: "client", en: "session notes", cs: "zápisky ze sezení", line: "Elin tu nechala zápisky. „Zkus, jak bys odpověděl klientům ty.“" }
       ],
-      exits: [{ x: 4, y: 8, to: "town", tx: 18, ty: 6, dir: "down" }, { x: 5, y: 8, to: "town", tx: 18, ty: 6, dir: "down" }],
+      exits: [{ x: 4, y: 8, to: "town", tx: 26, ty: 7, dir: "down" }, { x: 5, y: 8, to: "town", tx: 26, ty: 7, dir: "down" }],
       riddleGiver: "elin2",
       riddles: [
         { en: "Here the client sits. Trust starts here.", cs: "Tady sedí klient. Tady začíná důvěra.", answer: "chair" },
