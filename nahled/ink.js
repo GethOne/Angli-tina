@@ -95,12 +95,28 @@
     const src = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${vb}">${body}</svg>`;
     const img = new Image();
     c.inkReady = new Promise(res => {
-      img.onload = () => { const g = c.getContext("2d"); g.drawImage(img, 0, 0, w, h); URL.revokeObjectURL(img.src); if (after) Promise.resolve(after(g)).then(() => res(c)); else res(c); };
+      img.onload = () => {
+        const g = c.getContext("2d"); g.drawImage(img, 0, 0, w, h); URL.revokeObjectURL(img.src);
+        Promise.resolve(after ? after(g) : 0).then(() => { if (w * h >= 512 * 512) stabilize(c); res(c); });
+      };
       img.onerror = () => res(c);
     });
     img.src = URL.createObjectURL(new Blob([src], { type: "image/svg+xml" }));
     pending.push(c.inkReady);
     return c;
+  }
+  // Velké plátno mapy převedeme na obrázek. Android při nedostatku paměti GPU umí obsah
+  // velkého plátna poškodit (mapa se „rozpadne“ na černé fleky); obrázek si prohlížeč vždy znovu dekóduje.
+  function stabilize(c) {
+    if (!c.toBlob) return;
+    try {
+      c.toBlob(b => {
+        if (!b) return;
+        const im = new Image();
+        im.onload = () => { c.stable = im; c.width = c.height = 1; }; // uvolní paměť plátna
+        im.src = URL.createObjectURL(b);
+      }, "image/png");
+    } catch (e) { /* plátno nejde exportovat: zůstane plátno */ }
   }
   const fontsReady = (document.fonts && document.fonts.load) ? Promise.all([document.fonts.load('40px "Caveat Brush"'), document.fonts.load('20px "Patrick Hand"')]).catch(() => {}) : Promise.resolve();
 

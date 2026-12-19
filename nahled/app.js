@@ -1204,13 +1204,13 @@
     const bg = document.createElement("canvas"); bg.width = 144 * Q; bg.height = H * Q;
     const g = bg.getContext("2d"), m = curMap(), v = V();
     g.scale(Q, Q);
-    const P0 = window.createWorld.paint(m), gk = P0.k || 1, ground = { width: P0.ground.width / gk, height: P0.ground.height / gk };
+    const P0 = window.createWorld.paint(m), gk = P0.k || 1, G0 = P0.ground.stable || P0.ground, ground = { width: G0.width / gk, height: G0.height / gk };
     const pos = (v.posMap === m.id && v.pos) || m.start;
     const cw = Math.min(144, ground.width), ch = Math.min(H, ground.height);
     const sx = Math.max(0, Math.min(ground.width - cw, pos[0] * 16 + 8 - 72)), sy = Math.max(0, Math.min(ground.height - ch, pos[1] * 16 + 8 - Math.round(H * 0.62)));
     if (window.INK) return inkArena(g, bg, boss, H, m);
     g.fillStyle = "#000"; g.fillRect(0, 0, 144, H);
-    g.drawImage(P0.ground, sx * gk, sy * gk, cw * gk, ch * gk, Math.round((144 - cw) / 2), H - ch, cw, ch);
+    g.drawImage(G0, sx * gk, sy * gk, cw * gk, ch * gk, Math.round((144 - cw) / 2), H - ch, cw, ch);
     if (window.INK) {
       g.fillStyle = m.dark ? "rgba(29,27,32,.55)" : "rgba(243,234,214,.25)"; g.fillRect(0, 0, 144, H);
       const vg = g.createRadialGradient(72, H * 0.55, 20, 72, H * 0.55, Math.max(90, H)); vg.addColorStop(0, "rgba(29,27,32,0)"); vg.addColorStop(1, boss ? "rgba(217,80,63,.55)" : "rgba(29,27,32,.45)"); g.fillStyle = vg; g.fillRect(0, 0, 144, H);

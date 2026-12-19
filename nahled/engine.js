@@ -277,7 +277,7 @@
       ctx.setTransform(D, 0, 0, D, 0, 0);
       ctx.fillStyle = map.bg || "#07060c"; ctx.fillRect(0, 0, VW, VH);
       ctx.setTransform(D, 0, 0, D, -ox * D, -oy * D);
-      ctx.drawImage(P.ground, 0, 0, MW * T, MH * T);
+      ctx.drawImage(P.ground.stable || P.ground, 0, 0, MW * T, MH * T);
       // třpyt vody
       if (map.water) {
         ctx.fillStyle = "#f3ead6";
@@ -310,7 +310,7 @@
           ctx.globalAlpha = 1;
         } else drawObj(it.o, now);
       });
-      ctx.drawImage(P.fg, 0, 0, MW * T, MH * T);
+      ctx.drawImage(P.fg.stable || P.fg, 0, 0, MW * T, MH * T);
       drawFog(ox, oy);
       if (window.INK && window.INK.paperOver) window.INK.paperOver(ctx, ox - 2, oy - 2, VW + 4, VH + 4, 0.9);
       ctx.setTransform(D, 0, 0, D, 0, 0);
