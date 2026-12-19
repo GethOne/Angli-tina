@@ -6,8 +6,9 @@
   const K = 4, T = 16, S = T * K; // rozlišení: 1 herní pixel = 4 skutečné
   const INK = "#1d1b20", PAPER = "#f3ead6", PAPER2 = "#eadcbf", PAPER3 = "#dccaa6", RED = "#d9503f", GOLD = "#f2c03c", TEAL = "#7fb8c9", NIGHT = "#2f3a5c";
   // barvy jako na kartě hrdiny: ploché výplně, tuš kolem
-  const GREEN = "#6f9a4e", DKGREEN = "#4b7445", GRASS = "#a9c47f", GRASS2 = "#93b46b", BLUE = "#5f86b8", WATER = "#86aed8", ORANGE = "#e58a3a", PURPLE = "#8b6bb3",
-    WOOD = "#c79463", WOOD2 = "#a4774f", WOOD3 = "#8a5e3c", STONE = "#cfd2d8", STONE2 = "#a9a7b0", SAND = "#e6cf9f", SKIN = "#f2cca4", ROCK = "#2c2a31";
+  // Přísně podle černobílých návrhů: papír, tuš, jen červená, zlatá, tyrkysová voda a noční modř
+  const GREEN = PAPER, DKGREEN = INK, GRASS = PAPER, GRASS2 = PAPER2, BLUE = NIGHT, WATER = TEAL, ORANGE = GOLD, PURPLE = NIGHT,
+    WOOD = PAPER2, WOOD2 = PAPER3, WOOD3 = INK, STONE = PAPER2, STONE2 = PAPER3, SAND = PAPER2, SKIN = PAPER, ROCK = "#cbbb98";
   let seed = 7;
   const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const rr = (a, b) => a + R() * (b - a);
@@ -96,7 +97,7 @@
   
   const PEOPLE = [
     ['a brave hero', 'odvážný hrdina', () =>
-      `<path d="M-26 -100L-34 -30L30 -30L22 -100Z" fill="${Rc}"/>` + B(El(-24, -80, 14, 20)) + B(El(-24, -104, 12, 7)) + legs(-8, 8, -36) +
+      B('M-26 -100L-34 -30L30 -30L22 -100Z') + B(El(-24, -80, 14, 20)) + B(El(-24, -104, 12, 7)) + legs(-8, 8, -36) +
       B('M-18 -100Q-22 -60 -18 -34L18 -34Q22 -60 18 -100Q0 -106 -18 -100Z') + Wt('M-18 -54h36v4h-36z') + st('M-18 -94L-30 -64L-24 -48', 7) +
       st('M18 -94L30 -110L34 -122', 7) + B('M32 -126L36 -168L40 -126Z') + st('M26 -126h18', 4) +
       B(El(0, -122, 17, 18)) + B('M-24 -128Q0 -150 24 -128Q0 -134 -24 -128Z') + B('M-14 -136Q0 -156 16 -136Z') + st('M10 -146q14 -18 28 -16', 3) +
@@ -232,8 +233,8 @@
   // ---------- Postavy (siluety) ----------
   const LOOK_IDX = { hero: 0, villager: 1, elin: 2, mara: 3, guard: 4, tom: 5, oldman: 6, smith: 7 };
   // barevné siluety s tušovým obrysem (jako portrét na kartě hrdiny)
-  const PCOL = [BLUE, GREEN, PURPLE, ORANGE, STONE2, GOLD, WOOD2, RED];
-  const MCOL = [STONE2, TEAL, RED, GREEN, "#6b6672", WOOD, STONE2, PURPLE, BLUE, STONE2, DKGREEN, "#a9cbe8"];
+  // postavy a příšery: černé siluety s bílýma očima (jako v návrhu siluet)
+  const PCOL = PEOPLE.map(() => Kc), MCOL = MONS.map(() => Kc);
   const OUTLINE = `<filter id="ol" x="-20%" y="-20%" width="140%" height="140%"><feMorphology in="SourceAlpha" operator="dilate" radius="3.2" result="d"/><feFlood flood-color="${INK}"/><feComposite in2="d" operator="in" result="o"/><feMerge><feMergeNode in="o"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
   const tint = (svg, col) => svg.split(`"${Kc}"`).join(`"${col}"`).split('"#000001"').join(`"${INK}"`);
   const peopleSvg = PEOPLE.map((p, i) => tint(p[2](), PCOL[i]));
@@ -245,7 +246,7 @@
     const i = LOOK_IDX[look] != null ? LOOK_IDX[look] : 1;
     const body = dir === "up" ? backSvg[i] : peopleSvg[i];
     const tilt = frame === 1 ? -5 : frame === 3 ? 5 : 0, flip = dir === "right" ? -1 : 1;
-    const g = `<defs>${OUTLINE}</defs><g filter="url(#ol)"><g transform="scale(${flip},1) rotate(${tilt})">${body}</g></g>`;
+    const g = `<g transform="scale(${flip},1) rotate(${tilt})">${body}</g>`;
     return (charCache[key] = svgCanvas(16 * K * 2, 24 * K * 2, "-64 -186 128 192", g));
   }
 
@@ -264,7 +265,7 @@
     const b = bboxOf(monSvg[i]) || { x: -80, y: -160, width: 160, height: 160 };
     const side = Math.max(b.width, b.height) + 10, cx = b.x + b.width / 2;
     const vb = `${f(cx - side / 2)} ${f(4 - side)} ${f(side)} ${f(side)}`;
-    return svgCanvas(16 * K * 2, 16 * K * 2, vb, `<defs>${OUTLINE}</defs><g filter="url(#ol)">${monSvg[i]}</g>`);
+    return svgCanvas(16 * K * 2, 16 * K * 2, vb, monSvg[i]);
   }
 
   // ---------- Předměty (64×64, podlaha dole) ----------
@@ -375,8 +376,8 @@
 
   // ---------- Mapy: ploché barvy, tuš, šrafy ----------
   const BLOCK = "wTPorfW=xFMN#";
-  const ROOF = { red: RED, blue: BLUE, green: GREEN, brown: WOOD2 };
-  const BASE = { ".": GRASS, ",": GRASS, '"': GRASS, c: STONE2, p: SAND, w: WATER, b: WATER, T: GRASS, P: GRASS, o: GRASS, r: GRASS, f: GRASS, W: STONE, _: WOOD, s: STONE, d: "#cdbb94", x: ROCK, F: GRASS, M: GRASS, N: PAPER, n: PAPER };
+  const ROOF = { red: RED, blue: INK, green: INK, brown: INK };
+  const BASE = { ".": GRASS, ",": GRASS, '"': GRASS, c: STONE2, p: SAND, w: WATER, b: WATER, T: GRASS, P: GRASS, o: GRASS, r: GRASS, f: GRASS, W: STONE, _: WOOD, s: STONE, d: PAPER, x: ROCK, F: GRASS, M: GRASS, N: PAPER, n: PAPER };
   // Kulisy: nehratelné drobnosti, které dělají místnost útulnou (kreslí se do podlahy/zdi)
   const DECOR = {
     shelf: (X, Y) => rect(X + 4, Y + 30, 56, 5, { fill: WOOD, w: 1.6 }) + LL([[X + 10, Y + 35, X + 14, Y + 42], [X + 54, Y + 35, X + 50, Y + 42]], 1.6) +
@@ -410,7 +411,7 @@
       const t = at(x, y);
       if (BLOCK.includes(t)) blocked[y * w + x] = 1;
       let col = BASE[t];
-      if (t === "=") col = map.cave ? ROCK : (at(x, y + 1) !== "=" && y + 1 < h ? pal[1] : ROCK);
+      if (t === "=") col = map.cave ? PAPER : (at(x, y + 1) !== "=" && y + 1 < h ? (map.id === "inn" ? GOLD : PAPER2) : INK);
       add(col || ROCK, x, y);
     }
     Object.keys(fills).forEach(c => { g += `<path d="${fills[c].join("")}" fill="${c}"/>`; });
@@ -446,23 +447,27 @@
         case "s": g += LL([[X, Y, X + S, Y], [X, Y, X, Y + S], [X, Y + 32, X + S, Y + 32], [X + 32, Y, X + 32, Y + S]], 1.2, STONE2, 0.5);
           if (R() < 0.25) { const cx = X + rr(6, 40), cy = Y + rr(6, 40); g += LL([[cx, cy, cx + 6, cy + 4], [cx + 6, cy + 4, cx + 9, cy + 11]], 0.9, STONE2, 0.3); }
           if (R() < 0.3) g += stipRect(X + 4, Y + 4, 56, 56, 4, 0.9, STONE2); break;
-        case "d": g += stipRect(X, Y, S, S, 14, 1.2, WOOD3); for (let i = 0; i < 2; i++) if (R() < 0.3) g += blob(X + rr(10, 54), Y + rr(10, 54), rr(3, 6), rr(2.5, 4), { fill: STONE2, w: 1.1, jit: 0.2, n: 8 }); if (R() < 0.2) g += LL([[X + rr(5, 30), Y + rr(5, 59), X + rr(34, 59), Y + rr(5, 59)]], 0.9, WOOD3, 1); break;
+        case "d": g += LL([[X, Y, X + S, Y], [X, Y, X, Y + S], [X, Y + 32, X + S, Y + 32], [X + 32, Y, X + 32, Y + S]], 0.6, "rgba(29,27,32,.18)", 0.2) + stipRect(X, Y, S, S, 6, 1, INK); for (let i = 0; i < 2; i++) if (R() < 0.3) g += blob(X + rr(10, 54), Y + rr(10, 54), rr(3, 6), rr(2.5, 4), { fill: STONE2, w: 1.1, jit: 0.2, n: 8 }); if (R() < 0.2) g += LL([[X + rr(5, 30), Y + rr(5, 59), X + rr(34, 59), Y + rr(5, 59)]], 0.9, WOOD3, 1); break;
         case "=": {
           const floorBelow = at(x, y + 1) !== "=" && y + 1 < h;
           if (map.cave) {
             const nearFloor = near(x, y, "_sd.") || "_sd".includes(at(x + 1, y + 1)) || "_sd".includes(at(x - 1, y + 1));
-            if (nearFloor) g += rect(X, Y, S, S, { fill: STONE2, stroke: null }) + hatchRect(X, Y, S, S, 45, 5, 1.3, INK) + (floorBelow ? hatchRect(X, Y, S, S, -45, 7, 1, INK) : "");
-            if (floorBelow) g += LL([[X, Y + S - 1, X + S, Y + S - 1]], 3);
+            const flo = (dx, dy) => "_sd.".includes(at(x + dx, y + dy));
+            if (nearFloor) g += hatchRect(X, Y, S, S, 45, 4, 1.3, INK) + hatchRect(X, Y, S, S, -45, 6, 1, INK);
+            else g += stipRect(X, Y, S, S, R() < 0.5 ? 14 : 5, 1.3, INK);
+            if (floorBelow) { g += rect(X, Y + S - 18, S, 18, { fill: PAPER, w: 2, over: 0 }); const b = [[X, Y + S - 9, X + S, Y + S - 9]]; for (let i = 0; i < 4; i++) { const xx = X + i * 16 + 8; b.push([xx, Y + S - 18, xx, Y + S - 9]); b.push([xx - 8, Y + S - 9, xx - 8, Y + S]); } g += LL(b, 1.2, INK, 0.3); }
+            const edge = []; if (flo(0, 1)) edge.push([X, Y + S, X + S, Y + S]); if (flo(0, -1)) edge.push([X, Y, X + S, Y]); if (flo(-1, 0)) edge.push([X, Y, X, Y + S]); if (flo(1, 0)) edge.push([X + S, Y, X + S, Y + S]);
+            g += LL(edge, 4, INK, 0.4);
           } else if (floorBelow) {
             const segs = [[X, Y + S - 2, X + S, Y + S - 2]];
-            for (let j = 0; j < 4; j++) { segs.push([X, Y + j * 14 + 4, X + S, Y + j * 14 + 4]); for (let i = 0; i < 2; i++) { const xx = X + (j % 2 ? 16 : 0) + i * 32 + 8; segs.push([xx, Y + j * 14 + 4, xx, Y + j * 14 + 18]); } }
-            g += LL(segs, 1.4, INK, 0.4) + rect(X, Y + S - 8, S, 7, { fill: pal[2] || WOOD3, w: 1.6, over: 0 });
-            if (at(x, y - 1) === "=") g += rect(X, Y, S, 6, { fill: pal[0], w: 1.6, over: 0 });
-            if (x % 3 === 0) g += rect(X - 4, Y + 2, 8, S - 6, { fill: WOOD2, w: 1.6, over: 0.3 }) + LL([[X - 1, Y + 10, X - 1, Y + 50]], 0.8, WOOD3);
+            if (map.id === "inn") { for (let i = 0; i < 4; i++) segs.push([X + i * 16 + 4, Y + 4, X + i * 16 + 4, Y + S - 8]); }
+            else for (let j = 0; j < 4; j++) { segs.push([X, Y + j * 14 + 4, X + S, Y + j * 14 + 4]); for (let i = 0; i < 2; i++) { const xx = X + (j % 2 ? 16 : 0) + i * 32 + 8; segs.push([xx, Y + j * 14 + 4, xx, Y + j * 14 + 18]); } }
+            g += LL(segs, 1.4, INK, 0.4) + rect(X, Y + S - 8, S, 7, { fill: INK, w: 1.6, over: 0 });
+            if (at(x, y - 1) === "=") g += rect(X, Y, S, 6, { fill: INK, w: 1.6, over: 0 });
           }
           break;
         }
-        case "F": for (let i = 0; i < 3; i++) { const cx = X + [16, 46, 30][i], cy = Y + [22, 26, 46][i]; g += rect(cx - 3, cy + 6, 6, 10, { fill: WOOD3, w: 1.2 }) + blob(cx, cy, 15, 13, { fill: i === 2 ? DKGREEN : GREEN, w: 1.8, jit: 0.1 }); } break;
+        case "F": for (let i = 0; i < 3; i++) { const cx = X + [16, 46, 30][i], cy = Y + [22, 26, 46][i]; g += rect(cx - 3, cy + 6, 6, 10, { fill: WOOD3, w: 1.2 }) + blob(cx, cy, 15, 13, { fill: i === 2 ? PAPER2 : PAPER, w: 1.8, jit: 0.1 }) + hatchCircle(cx, cy, 13, 4, 1, 0.3); } break;
         case "M": case "N": {
           g += poly([[X - 4, Y + 60], [X + 68, Y + 60], [X + 34, Y + 4]], { fill: STONE, w: 2.2 }) + hatchPoly([[X + 34, Y + 4], [X + 68, Y + 60], [X + 40, Y + 60]], 65, 5, 1.1);
           if (t === "N" || map.snow) g += `<path d="M${X + 22} ${Y + 24}L${X + 34} ${Y + 4}L${X + 47} ${Y + 26}L${X + 41} ${Y + 22}L${X + 35} ${Y + 30}L${X + 29} ${Y + 22}Z" fill="${PAPER}" stroke="${INK}" stroke-width="1.6"/>`;
@@ -519,7 +524,7 @@
 
   // ---------- Napojení na hru ----------
   if (window.ART) { window.ART.charSprite = charSprite; window.ART.paintMap = paintMap; }
-  if (window.MAPS) Object.values(window.MAPS).forEach(m => { m.bg = m.id === "world" ? DKGREEN : ROCK; });
+  if (window.MAPS) Object.values(window.MAPS).forEach(m => { m.bg = PAPER; m.dark = false; });
   window.INK = { K, DRAWS, flame, colors: { INK, PAPER, PAPER2, PAPER3, RED, GOLD, TEAL, NIGHT, GREEN, DKGREEN, BLUE, WATER, ORANGE, PURPLE, WOOD, STONE, ROCK },
     ready: () => Promise.all(pending.slice()) };
   // přednačíst postavy a příšery, ať jsou hned po startu

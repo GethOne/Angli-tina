@@ -153,3 +153,6 @@ b, strong { font-weight: 700; }
 /* Delší české významy se zalomí, nepřetečou */
 .qcard .word { font-size: 1.35rem; overflow-wrap: anywhere; }
 .qcard .sentence { overflow-wrap: anywhere; }
+
+/* Tarotová aréna: na vysokých displejích nepřerůstat */
+.battle .b-scene { max-height: min(46dvh, 420px); }

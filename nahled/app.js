@@ -1180,7 +1180,8 @@
     const pos = (v.posMap === m.id && v.pos) || m.start;
     const cw = Math.min(144, ground.width), ch = Math.min(H, ground.height);
     const sx = Math.max(0, Math.min(ground.width - cw, pos[0] * 16 + 8 - 72)), sy = Math.max(0, Math.min(ground.height - ch, pos[1] * 16 + 8 - Math.round(H * 0.62)));
-    g.fillStyle = window.INK ? "#2c2a31" : "#000"; g.fillRect(0, 0, 144, H);
+    if (window.INK) return inkArena(g, bg, boss, H, m);
+    g.fillStyle = "#000"; g.fillRect(0, 0, 144, H);
     g.drawImage(P0.ground, sx * gk, sy * gk, cw * gk, ch * gk, Math.round((144 - cw) / 2), H - ch, cw, ch);
     if (window.INK) {
       g.fillStyle = m.dark ? "rgba(29,27,32,.55)" : "rgba(243,234,214,.25)"; g.fillRect(0, 0, 144, H);
@@ -1191,6 +1192,34 @@
     }
     g.fillStyle = m.dark ? "#000000a0" : "#00000038"; g.fillRect(0, 0, 144, H);
     const vg = g.createRadialGradient(72, H * 0.55, 20, 72, H * 0.55, Math.max(90, H)); vg.addColorStop(0, "#00000000"); vg.addColorStop(1, boss ? "#3a0010d0" : "#000000a0"); g.fillStyle = vg; g.fillRect(0, 0, 144, H);
+    return bg;
+  }
+
+  // Aréna jako tarotová karta (podle návrhu souboje)
+  function inkArena(g, bg, boss, H, m) {
+    const C = window.INK.colors, t = (H - 72) * 0.5, x0 = 4, y0 = 5, w = 136, h = H - 9;
+    g.fillStyle = "#2c2a31"; g.fillRect(0, 0, 144, H);
+    g.fillStyle = "#17151a"; g.fillRect(x0 + 1.5, y0 + 2, w, h);
+    g.fillStyle = C.PAPER; g.fillRect(x0, y0, w, h);
+    g.strokeStyle = C.INK; g.lineWidth = 1.1; g.strokeRect(x0, y0, w, h); g.lineWidth = 0.35; g.strokeRect(x0 + 2.5, y0 + 2.5, w - 5, h - 5);
+    // svatozář za příšerou
+    const big = Math.min(1.5, Math.max(1, H / 90)), cx = 46, cy = 56 + t - 22 * big, r = Math.min(34, h * 0.42) * Math.min(big, 1.2);
+    g.setLineDash([0.6, 1.6]); g.lineWidth = 0.45;
+    [r, r * 0.8].forEach(rr => { g.beginPath(); g.arc(cx, cy, rr, 0, 7); g.stroke(); });
+    g.setLineDash([]);
+    if (boss) { g.fillStyle = "rgba(217,80,63,.18)"; g.beginPath(); g.arc(cx, cy, r * 0.8, 0, 7); g.fill(); }
+    g.fillStyle = C.INK;
+    [[18, 14], [80, 18], [70, 44], [14, 48], [92, 30], [24, 30]].forEach(([a, b]) => { const y = Math.min(y0 + h - 12, b + t * 0.5); g.beginPath(); g.moveTo(a, y - 1.6); g.lineTo(a + 0.5, y - 0.5); g.lineTo(a + 1.6, y); g.lineTo(a + 0.5, y + 0.5); g.lineTo(a, y + 1.6); g.lineTo(a - 0.5, y + 0.5); g.lineTo(a - 1.6, y); g.lineTo(a - 0.5, y - 0.5); g.fill(); });
+    // podlaha: šrafovaná čára
+    const fy = 58 + t;
+    g.lineWidth = 0.5; g.beginPath(); g.moveTo(x0 + 6, fy); g.lineTo(x0 + w - 6, fy); g.stroke();
+    g.lineWidth = 0.3; for (let x = x0 + 8; x < x0 + w - 6; x += 3) { g.beginPath(); g.moveTo(x, fy + 0.5); g.lineTo(x - 2, fy + 3); g.stroke(); }
+    // štítky: číslo nahoře, místo dole
+    const tab = (x, y, tw, txt, size) => { g.fillStyle = C.PAPER; g.fillRect(x - tw / 2, y - 4, tw, 8); g.strokeStyle = C.INK; g.lineWidth = 0.6; g.strokeRect(x - tw / 2, y - 4, tw, 8); g.fillStyle = C.INK; g.font = `${size}px "Caveat Brush", "Patrick Hand", cursive`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(txt, x, y + 0.4); };
+    const roman = ["I", "II", "III", "IV", "V", "VI", "VII"][Math.max(0, (m.episode || 1) - 1)] || "I";
+    tab(72, y0, 16, roman, 6);
+    const place = String(m.name || "").toUpperCase();
+    tab(108, y0 + h, Math.max(30, place.length * 3.6 + 8), place, 5.5);
     return bg;
   }
 
@@ -1256,7 +1285,8 @@
       ctx.setTransform(BQ, 0, 0, BQ, B.shake > now ? (Math.random() - 0.5) * 2 * BQ : 0, 0);
       ctx.fillStyle = window.INK ? "#2c2a31" : "#000"; ctx.fillRect(-4, 0, 152, VH);
       ctx.drawImage(bg, 0, 0, 144, VH);
-      ctx.translate(0, Math.round((VH - 72) * 0.85));
+      ctx.translate(0, Math.round((VH - 72) * (window.INK ? 0.5 : 0.85)));
+      const big = window.INK ? Math.min(1.5, Math.max(1, VH / 90)) : 1;
       B.foes.forEach((f, i) => {
         if (f.state === "gone") return;
         const m = monster(f.type), img = sprImg(m.spr, m.tint);
@@ -1265,7 +1295,7 @@
         if (f.state !== "alive" && ctx.globalAlpha <= 0) { f.state = "gone"; ctx.globalAlpha = 1; return; }
         const base = f.base || 56;
         ctx.fillStyle = "rgba(29,27,32,.35)"; ctx.beginPath(); ctx.ellipse(f.x, base, m.boss ? 18 : 9, 3, 0, 0, 7); ctx.fill();
-        const scale = (m.boss ? 2.8 : 1.6) * (i === B.cur && f.state === "alive" && !m.boss ? 1.1 : 1);
+        const scale = (m.boss ? 2.8 * big : 1.6 * Math.min(big, 1.25)) * (i === B.cur && f.state === "alive" && !m.boss ? 1.1 : 1);
         const w = 16 * scale;
         ctx.drawImage(img, f.x - w / 2, base - w + bob, w, w);
         if (f.hit > now) { if (window.INK) { ctx.globalAlpha = 0.55; ctx.fillStyle = "#d9503f"; ctx.beginPath(); ctx.arc(f.x, base - w / 2 + bob, w * 0.45, 0, 7); ctx.fill(); ctx.globalAlpha = 1; ctx.drawImage(img, f.x - w / 2 + Math.sin(now / 20) * 1.5, base - w + bob, w, w); } else { ctx.globalCompositeOperation = "lighter"; ctx.drawImage(img, f.x - w / 2, base - w + bob, w, w); ctx.globalCompositeOperation = "source-over"; } }
@@ -1276,9 +1306,10 @@
           if (i === B.cur && B.foes.length > 1) { const ay = Math.max(1, base - w - 6) + Math.sin(now / 200) * 1.5; ctx.beginPath(); ctx.moveTo(f.x - 3.5, ay - 1); ctx.lineTo(f.x + 3.5, ay - 1); ctx.lineTo(f.x, ay + 4); ctx.closePath(); ctx.fillStyle = "#f2c03c"; ctx.fill(); ctx.lineWidth = 0.6; ctx.strokeStyle = "#1d1b20"; ctx.stroke(); }
         }
       });
-      ctx.fillStyle = "rgba(29,27,32,.35)"; ctx.beginPath(); ctx.ellipse(122, 60, 8, 2.5, 0, 0, 7); ctx.fill();
+      if (window.INK) { ctx.fillStyle = "#17151a"; ctx.fillRect(108.5, 20.5, 28, 42); ctx.fillStyle = "#eadcbf"; ctx.fillRect(107, 19, 28, 42); ctx.strokeStyle = "#1d1b20"; ctx.lineWidth = 0.7; ctx.strokeRect(107, 19, 28, 42); ctx.lineWidth = 0.3; ctx.strokeRect(108.5, 20.5, 25, 39); }
+      ctx.fillStyle = "rgba(29,27,32,.35)"; ctx.beginPath(); ctx.ellipse(122, 58, 8, 2, 0, 0, 7); ctx.fill();
       const lunge = B.lunge > now ? -6 : 0, walk = B.lunge > now ? 1 : 0;
-      ctx.drawImage(window.ART.charSprite("hero", "left", walk), 110 + lunge, 24 + (Math.floor(now / 500) % 2), 24, 36);
+      ctx.drawImage(window.ART.charSprite("hero", "left", walk), 109 + lunge, 22 + (Math.floor(now / 500) % 2) * 0.5, 24, 36);
       for (let i = B.fx.length - 1; i >= 0; i--) {
         const p = B.fx[i], k = (now - p.t) / 700;
         if (k < 0) continue;

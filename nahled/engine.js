@@ -66,8 +66,8 @@
       if (!fog) return;
       if (!fogPat) {
         const c = document.createElement("canvas"); c.width = c.height = 32; const g = c.getContext("2d");
-        g.fillStyle = "#2c2a31"; g.fillRect(0, 0, 32, 32); g.strokeStyle = "rgba(234,220,191,.08)"; g.lineWidth = 1;
-        for (let i = -32; i < 64; i += 6) { g.beginPath(); g.moveTo(i, 32); g.lineTo(i + 32, 0); g.stroke(); }
+        g.fillStyle = "#efe6d2"; g.fillRect(0, 0, 32, 32); g.strokeStyle = "rgba(95,134,184,.22)"; g.lineWidth = 1;
+        g.beginPath(); g.moveTo(0, 0.5); g.lineTo(32, 0.5); g.moveTo(0.5, 0); g.lineTo(0.5, 32); g.moveTo(0, 16.5); g.lineTo(32, 16.5); g.moveTo(16.5, 0); g.lineTo(16.5, 32); g.stroke();
         fogPat = ctx.createPattern(c, "repeat");
       }
       const x0 = Math.max(0, Math.floor(ox / T)), x1 = Math.min(MW, Math.ceil((ox + VW) / T) + 1), y0 = Math.max(0, Math.floor(oy / T)), y1 = Math.min(MH, Math.ceil((oy + VH) / T) + 1);
@@ -268,7 +268,7 @@
       if (map.dark) {
         if (!dark || dark.width !== VW || dark.height !== VH) { dark = document.createElement("canvas"); dark.width = VW; dark.height = VH; }
         const d = dark.getContext("2d"); d.globalCompositeOperation = "source-over"; d.clearRect(0, 0, VW, VH);
-        d.fillStyle = "rgba(29,27,32,0.72)"; d.fillRect(0, 0, VW, VH);
+        d.fillStyle = "rgba(29,27,32,0.6)"; d.fillRect(0, 0, VW, VH);
         d.globalCompositeOperation = "destination-out";
         const lx = p.fx * T + 8 - ox, ly = p.fy * T + 2 - oy, rad = 62 + Math.sin(now / 300) * 2;
         const gr = d.createRadialGradient(lx, ly, 8, lx, ly, rad); gr.addColorStop(0, "rgba(0,0,0,1)"); gr.addColorStop(1, "rgba(0,0,0,0)");
