@@ -15,6 +15,7 @@
     skills: {}
   });
   let S = load();
+  let RUNX = null; // roguelite výpravy (run.js), nastaví se na konci
   function load() {
     try {
       const raw = JSON.parse(localStorage.getItem(KEY));
@@ -255,6 +256,7 @@
   }
   function nextStep() {
     const v = V(), m = curMap(), ep = epNow(), mons = shadowIds();
+    if (m.run && RUNX) { const rn = RUNX.nextStep(); if (rn) return rn; }
     const rs = riddleState(m.id);
     if (m.mission && rs.active) return { icon: "🗝️", text: "Hádanka: " + rs.active.en, riddle: rs.active, hl: null };
     if (m.mission && mons.length) return { icon: "⚔️", text: `Příšery ze slov k opakování: ${mons.length}. Půjdou po tobě, nebo na ně klepni sám.`, hl: { mon: mons[0] } };
@@ -318,6 +320,7 @@
   screens.game = () => {
     const v = V(), m = curMap();
     sheetMode = "idle";
+    if (m.run && RUNX) m.sub = RUNX.mapSub();
     h(`<section class="screen fit play">
       <header id="hud" class="hud2">
         <div class="hud-place"><b>${esc(m.name)}</b><small>${esc(m.sub || "")}${m.explore ? ` · <span id="mapPct">zmapováno ${(V().fogPct || {})[m.id] || 0} %</span>` : ""}</small></div>
@@ -371,6 +374,7 @@
   let briefFor = null;
   function storyOnEnter(m) {
     const v = V();
+    if (m.run) { if (RUNX) RUNX.storyOnEnter(m); return; }
     if (briefFor !== m.id) briefFor = null;
     if (!v.seen.intro) {
       v.seen.intro = 1; save();
@@ -407,8 +411,9 @@
         <div class="soft small">Hádanka ${riddleState(m.id).solved + 1}/${RIDDLES_NEEDED}${giver ? " od " + esc(giver.en) : ""}: dojdi k věci, která je odpovědí.</div>`;
     }
     p.innerHTML = `<div class="q2"><span class="q-icon">${st.icon}</span><span class="q-text">${esc(st.riddle ? "Hádanka" : st.text)}</span>
-      ${dayRec().n ? "" : `<span class="easy-tag" title="Těžký den? Stačí jedna příšera nebo jedno slovo.">1 min stačí</span>`}</div>${extra}`;
+      ${dayRec().n ? "" : `<span class="easy-tag" title="Těžký den? Stačí jedna příšera nebo jedno slovo.">1 min stačí</span>`}</div>${extra}${m.run && RUNX ? RUNX.sheetExtra() : ""}`;
     bindSpeak(p);
+    if (m.run && RUNX) RUNX.bindSheet(p);
     on("#hint", "click", () => { p.querySelector("#hintText").hidden = false; p.querySelector("#hint").hidden = true; }, p);
     if (st.riddle && !V().seen["riddles" + m.id] && document.getElementById("dialog").hidden) {
       V().seen["riddles" + m.id] = 1; save(); dialog(STORY.riddleStart);
@@ -421,6 +426,7 @@
     const e = (m.exits || []).find(z => z.x === x && z.y === y);
     if (e) return travel(e.to, e.tx, e.ty, e.dir);
     save();
+    if (m.run && RUNX) return RUNX.onStep(x, y);
     if (m.encounters && shadowIds().length) {
       v.steps = (v.steps || 0) + 1;
       if (v.steps >= 4 && Math.random() < 0.2) { v.steps = 0; save(); encounter(); }
@@ -442,6 +448,8 @@
   // ---------- Předměty, dveře, postavy ----------
   function onObject(o) {
     act();
+    if (o.run && RUNX && RUNX.onObject(o)) return;
+    if (o.runTopic && RUNX) return RUNX.towerSheet(o);
     if (o.text) return go("text", o.text);
     if (o.board) return go("board");
     if (o.chest) return openChest(o);
@@ -561,7 +569,7 @@
     candle: { en: "candle of courage", cs: "svíčka odvahy", icon: "🕯️", desc: "V boji dá jeden pokus navíc." },
     shard: { en: "mirror shard", cs: "střep zrcadla", icon: "🪞", desc: "V boji přidá 15 vteřin času." }
   };
-  const inv = () => (S.inv = S.inv || {});
+  const inv = () => (RUNX && RUNX.active() ? RUNX.items() : (S.inv = S.inv || {}));
   function randomItem() { const k = Object.keys(ITEMS); return k[Math.floor(Math.random() * k.length)]; }
   function giveItem(id, n = 1) { inv()[id] = (inv()[id] || 0) + n; save(); }
   const itemLine = (id) => { const it = ITEMS[id]; return `<div class="loot-item"><span class="li-icon">${it.icon}</span><span><b>${esc(it.en)}</b> ${speakBtn(it.en, false)}<br><small class="soft">${esc(it.cs)} · ${esc(it.desc)}</small></span></div>`; };
@@ -705,15 +713,16 @@
   const gramDone = () => (V().gram = V().gram || {});
   screens.book = () => {
     const cur = epNow();
-    const eps = [...new Set(GR().map(t => t.ep))];
+    const eps = [...new Set(GR().filter(t => !t.spell).map(t => t.ep))], spells = GR().filter(t => t.spell && (V().spells || {})[t.id]);
     h(`<section class="screen">${back("game", "Zpět do hry")}<h1>📘 Kniha kouzel</h1>
       <p class="soft">Elinina kniha gramatiky. Každé pravidlo je jedna myšlenková mapa. Přečti si ji, pak ji procvič v souboji. Čísla lekcí odkazují na tvou učebnici Essential Grammar in Use.</p>
       ${eps.map(n => {
         const e = EPS[n - 1], open = n <= cur;
         return `<div class="kicker">Epizoda ${n} · ${esc(e.title)} ${open ? "" : "🔒"}</div>
-          <div class="list">${GR().filter(t => t.ep === n).map(t => `<button class="list-item" data-gram="${t.id}" ${open ? "" : "disabled"}>
+          <div class="list">${GR().filter(t => t.ep === n && !t.spell).map(t => `<button class="list-item" data-gram="${t.id}" ${open ? "" : "disabled"}>
             <b>${esc(t.title)}</b><small>Lekce ${esc(t.lessons)}${gramDone()[t.id] ? ` · procvičeno ${gramDone()[t.id]}×` : ""}${open ? "" : " · otevře se s epizodou"}</small></button>`).join("")}</div>`;
       }).join("")}
+      ${spells.length ? `<div class="kicker">Kouzla z výprav</div><div class="list">${spells.map(t => `<button class="list-item" data-gram="${t.id}"><b>${esc(t.title)}</b><small>${esc(t.lessons)}${gramDone()[t.id] ? ` · procvičeno ${gramDone()[t.id]}×` : ""}</small></button>`).join("")}</div>` : ""}
     </section>`);
     bindBack();
     on("[data-gram]", "click", e => go("gram", e.currentTarget.dataset.gram));
@@ -778,6 +787,7 @@
   const puzzleKey = (mapId, id) => mapId + ":" + id;
   const puzzleDone = (mapId, id) => !!((V().puzzles || {})[puzzleKey(mapId, id)]);
   function puzzleWords(mapId, k, maxLen) {
+    if (M[mapId] && M[mapId].run && RUNX && RUNX.active()) return RUNX.puzzlePool(40).filter(w => /^[a-z]+$/i.test(coreEn(w)) && coreEn(w).length >= 3 && coreEn(w).length <= maxLen).slice(0, k);
     const m = M[mapId] || { episode: epNow() }, n = m.episode || epNow();
     let ws = epWords(n).map(wordById).filter(w => w && S.cards[w.id] && /^[a-z]+$/i.test(coreEn(w)) && coreEn(w).length >= 3 && coreEn(w).length <= maxLen);
     if (ws.length < k) ws = ws.concat(epWords(n).map(wordById).filter(w => w && !ws.includes(w) && /^[a-z]+$/i.test(coreEn(w)) && coreEn(w).length >= 3 && coreEn(w).length <= maxLen));
@@ -785,6 +795,7 @@
   }
   function puzzleWin(cfg, label) {
     V().puzzles = V().puzzles || {};
+    if (cfg.run && RUNX && RUNX.active()) { addXp(10, label); save(); return RUNX.puzzleWon(cfg); }
     const key = puzzleKey(cfg.map, cfg.id), today = todayKey(), first = !V().puzzles[key], daily = V().puzzleDay !== today;
     V().puzzles[key] = (V().puzzles[key] || 0) + 1;
     let got = null;
@@ -841,7 +852,7 @@
       bindBack();
       const ctx = {
         root: $app.querySelector("#pzBody"), out: $app.querySelector("#pzOut"), ep, all: allWords(),
-        pool: (k, f) => puzzlePool(ep, k, f), esc, shuffle, speak, buzz, norm, coreEn, makeError, toast, score: speechScore,
+        pool: (k, f) => (cfg.run && RUNX && RUNX.active() ? RUNX.puzzlePool(k * 3).filter(f || (() => true)).slice(0, k) : puzzlePool(ep, k, f)), esc, shuffle, speak, buzz, norm, coreEn, makeError, toast, score: speechScore,
         none: () => { toast("Nejdřív objev víc slov."); go(backTo); },
         win: (msg) => {
           const got = puzzleWin(cfg, PZ.name + "!");
@@ -1024,15 +1035,17 @@
   }
 
   const MODE_OK = {
-    type: w => nWords(coreEn(w)) <= 2,
+    type: w => !!(w.alts || w.html) || nWords(coreEn(w)) <= 2,
     dict: w => nWords(w.en) <= 6,
     fill: w => !!w.gap || (nWords(coreEn(w)) <= 2 && fillRe(w).test(w.ex)),
     anagram: w => /^[a-z]{3,10}$/i.test(coreEn(w)),
     build: w => nWords(w.ex) >= 3,
     fix: w => !!makeError(w.ex),
-    speak: w => nWords(w.ex) <= 8
+    speak: w => nWords(w.ex) <= 8,
+    choose: w => !!w.cs && !w.gap,
+    listen: w => !!w.cs && !w.html && !w.gap
   };
-  const MODE_SECS = { type: 20, dict: 22, fill: 20, anagram: 24, build: 24, fix: 28, speak: 0 };
+  const MODE_SECS = { type: 20, dict: 22, fill: 20, anagram: 24, build: 24, fix: 28, speak: 0, choose: 14, listen: 16 };
   const PART = { words: "Slova", grammar: "Gramatika", listen: "Poslech", read: "Čtení", speak: "Mluvení" };
   const TIMER = [{ n: "Vypnuto", k: 0 }, { n: "Klidně", k: 1.6 }, { n: "Normálně", k: 1 }, { n: "Ostře", k: 0.7 }];
   const timerLevel = () => (S.settings.timer == null ? 2 : S.settings.timer);
@@ -1053,11 +1066,18 @@
       mode = pick(fresh.length ? fresh : ok);
     }
     const q = { mode, secs: MODE_SECS[mode] };
-    if (mode === "type") {
-      q.answers = [coreEn(w), w.en];
-      q.prompt = `<div class="word">${esc(w.cs)}</div><div class="hint">Napiš anglicky</div>`;
+    if (mode === "choose" || mode === "listen") {
+      // poznat: výběr ze 4 možností (z témy a patra, nebo připravené w.opts)
+      const same = allWords().filter(x => x.id !== w.id && x.en !== w.en && (w.topic ? x.topic === w.topic && x.floor === w.floor : x.layer === w.layer));
+      const wrong = shuffle(w.opts ? w.opts.map(en => ({ en, cs: en })) : same).slice(0, 3);
+      q.opts = shuffle([w].concat(wrong)); q.correct = q.opts.indexOf(w); q.answers = [w.en];
+      if (mode === "listen") { q.say = w.en; q.prompt = `<div class="word listen">🎧 ${speakBtn(w.en)}</div><div class="hint">Poslechni si a vyber, co to znamená</div>`; q.labels = q.opts.map(o => o.cs.split(",")[0]); }
+      else { q.say = w.en; q.prompt = `<div class="word">${esc(w.cs)}</div><div class="hint">Vyber anglické slovo</div>`; q.labels = q.opts.map(o => o.en); }
+    } else if (mode === "type") {
+      q.answers = [coreEn(w), w.en].concat(w.alts || []);
+      q.prompt = w.html ? `<div class="clock-q">${w.html}</div>` : `<div class="word">${esc(w.cs)}</div><div class="hint">Napiš anglicky</div>`;
     } else if (mode === "dict") {
-      q.answers = [w.en, coreEn(w)];
+      q.answers = [w.en, coreEn(w)].concat(w.alts || []);
       q.say = w.en;
       q.prompt = `<div class="word listen">🎧 ${speakBtn(w.en)}</div><div class="hint">Diktát: napiš, co slyšíš</div>`;
     } else if (mode === "fill" && w.gap) {
@@ -1107,7 +1127,7 @@
     topicIds.forEach(tid => { const t = GR().find(x => x.id === tid); if (t) t.drills.forEach((d, i) => out.push({ id: "g:" + tid + ":" + i, en: d[1], cs: "", gap: d[0], ex: d[0].replace("___", d[1]).replace(/\s*\([^)]*\)\s*$/, ""), exCs: d[2], topic: t.title })); });
     return shuffle(out).slice(0, k);
   }
-  const epTopics = (n) => GR().filter(t => t.ep === n).map(t => t.id);
+  const epTopics = (n) => GR().filter(t => t.ep === n && !t.spell).map(t => t.id);
   // Trénink uzlu stromu: počítá se do uzlu, ale neposouvá opakování slov
   function trainBattle(kind, topic) {
     const n = epNow();
@@ -1225,7 +1245,7 @@
 
   screens.battle = (cfg) => {
     if (Array.isArray(cfg)) cfg = { ids: cfg };
-    if (!cfg || (!cfg.ids && !cfg.exam && !cfg.pseudo)) return go("game");
+    if (!cfg || (!cfg.ids && !cfg.exam && !cfg.pseudo && !cfg.mix && !cfg.bossPool)) return go("game");
     let foes, plan = null;
     if (cfg.exam) {
       const X = STORY.exam[cfg.exam], mb = monster(X.boss);
@@ -1234,6 +1254,19 @@
       foes = [{ type: mb.id, wid: null, hp: plan.length, max: plan.length }];
     } else if (cfg.pseudo) {
       foes = cfg.pseudo.map(w => ({ type: "goblin", wid: w.id, w, hp: 1, max: 1 }));
+    } else if (cfg.bossPool) {
+      // boss: jedna velká příšera, každý zásah = další otázka z fáze
+      const mb = monster(cfg.forceType || "ratking"), n = cfg.bossPool.length;
+      foes = [{ type: mb.id, wid: cfg.bossPool[0].id, w: cfg.bossPool[0], wpool: cfg.bossPool, hp: n, max: n, modes: cfg.modes || null }];
+    } else if (cfg.mix) {
+      // výprava: slova (id) i generované otázky (objekty) dohromady
+      foes = cfg.mix.map(x => {
+        const w = typeof x === "string" ? wordById(x) : x;
+        let type = cfg.forceType || (typeof x === "string" ? monsterType(x) : cfg.monType || "goblin");
+        if (!cfg.forceType && cfg.modes && cfg.modes.includes("listen") && Math.random() < 0.4) type = "wisp";
+        const m = monster(type), hp = m.hp + (cfg.elite ? 1 : 0);
+        return { type, wid: w.id, w: typeof x === "string" ? null : x, hp, max: hp, modes: cfg.modes || null };
+      });
     } else {
       foes = cfg.ids.map(id => {
         let type = monsterType(id);
@@ -1244,11 +1277,12 @@
     }
     foes.forEach(f => Object.assign(f, { state: "alive", x: 0, hit: 0, retried: false, q: null, prevMode: null }));
     battle = {
-      foes, exam: cfg.exam || 0, plan, qi: 0, parts: {}, train: cfg.train || null, cur: 0, hearts: maxHearts(), max: maxHearts(), streak: 0, best: 0, xp: 0, won: 0,
+      foes, exam: cfg.exam || 0, plan, qi: 0, parts: {}, train: cfg.train || null, cur: 0, hearts: maxHearts(), max: maxHearts(), streak: 0, best: 0, xp: 0, won: 0, run: (RUNX && RUNX.active() && cfg.run) || null,
       uses: { empatie: cfg.exam ? 0 : skill("empatie"), odvaha: cfg.exam ? 0 : skill("odvaha") }, shake: 0, raf: 0, fx: [], loot: [],
       missed: {}, graded: {}, deadline: 0, tlen: 1, lock: true, met: {}
     };
-    const title = cfg.exam ? `👑 Zkouška epizody ${cfg.exam}` : cfg.train ? `⚔️ Trénink: ${cfg.train === "listen" ? "poslech" : "gramatika"}` : "⚔️ Souboj";
+    if (battle.run) { const hh = RUNX.hearts(); battle.hearts = hh.hp; battle.max = hh.max; }
+    const title = cfg.exam ? `👑 Zkouška epizody ${cfg.exam}` : cfg.title ? esc(cfg.title) : battle.run && cfg.elite ? "💀 Elita" : cfg.train ? `⚔️ Trénink: ${cfg.train === "listen" ? "poslech" : "gramatika"}` : "⚔️ Souboj";
     battle.topic = cfg.topic || null;
     h(`<section class="screen fit battle ${cfg.exam ? "boss" : ""}">
       <div class="b-top"><b>${title}</b><span id="hearts"></span><span id="combo" class="gold"></span><button class="ghost small" id="flee">${cfg.exam ? "Ukončit" : "Ustoupit"}</button></div>
@@ -1356,7 +1390,7 @@
     const B = battle, k = TIMER[timerLevel()].k, q = B.foes[B.cur].q;
     if (!k || !q.secs) { B.deadline = 0; const tf = $app.querySelector("#tfill"); if (tf) tf.style.width = "100%"; return; }
     const m = monster(B.foes[B.cur].type);
-    B.tlen = (q.secs * k * (B.exam ? 1 : (m.tf || 1)) + (extra || 0)) * 1000;
+    B.tlen = (q.secs * k * (B.exam ? 1 : (m.tf || 1)) + (extra || 0) + (B.run && RUNX.has("soup") ? 5 : 0)) * 1000;
     B.deadline = performance.now() + B.tlen;
   }
 
@@ -1369,7 +1403,7 @@
     const f = B.foes[B.cur], m = monster(f.type);
     let w;
     if (B.exam) { const it = B.plan[B.qi]; w = it.w; f.wid = w.id; if (!f.q) f.q = makeQuestion(w, m, null, it.mode); }
-    else { w = f.w || wordById(f.wid); if (!f.q) f.q = makeQuestion(w, m, f.prevMode, f.w && f.w.gap ? "fill" : null); }
+    else { w = f.w || wordById(f.wid); if (!f.q) f.q = makeQuestion(w, f.modes ? Object.assign({}, m, { modes: f.modes }) : m, f.prevMode, f.w && f.w.gap ? "fill" : null); }
     const q = f.q;
     const p = $app.querySelector("#bq");
     const taunt = !B.met[B.cur] ? pick(m.taunts) : null; B.met[B.cur] = 1;
@@ -1385,7 +1419,8 @@
       <div id="ansArea">
         ${typed ? `<form id="ansF" class="ans"><input id="ans" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" placeholder="${q.mode === "fix" ? "Napiš správné slovo" : "Napiš anglicky…"}" aria-label="Odpověď"><button class="primary" aria-label="Odeslat">⚔️</button></form>` : ""}
         ${tiles ? `<div class="slots" id="slots"></div><div class="tiles" id="tiles">${q.tiles.map((t, i) => `<button class="tile" data-t="${i}">${esc(t)}</button>`).join("")}</div>` : ""}
-        ${(q.mode === "dict" || q.mode === "speak") && !B.exam ? `<button class="ghost small" id="cantHear">🔇 Teď nemůžu poslouchat</button>` : ""}
+        ${q.opts ? `<div class="opts">${q.labels.map((t, i) => `<button class="opt" data-o="${i}">${esc(t)}</button>`).join("")}</div>` : ""}
+        ${(q.mode === "dict" || q.mode === "speak" || q.mode === "listen") && !B.exam ? `<button class="ghost small" id="cantHear">🔇 Teď nemůžu poslouchat</button>` : ""}
         ${q.mode === "speak" ? `<div class="mic-row"><button class="primary" id="mic">🎤 Mluv</button><button class="ghost small" id="skipSpeak">Mikrofon nejde</button></div><div id="heard" class="small soft"></div>` : ""}
         ${!B.exam ? `<div class="sk-bar">
           ${tiles ? `<button class="ghost small" id="undo">⌫</button>` : ""}
@@ -1400,8 +1435,9 @@
       <div id="after" hidden></div>`;
     bindSpeak(p);
     B.lock = false;
-    if (q.mode === "dict") speak(q.say);
-    if (!keepTime) startTimer(q.mode === "dict" ? 1.5 : 0);
+    if (q.mode === "dict" || q.mode === "listen") speak(q.say);
+    if (!keepTime) startTimer(q.mode === "dict" || q.mode === "listen" ? 1.5 : 0);
+    on(".opt", "click", e => { if (B.lock) return; const i = +e.currentTarget.dataset.o; resolve(i === q.correct ? "ok" : "no", q.labels[i]); }, p);
     const input = p.querySelector("#ans");
     if (input) { input.focus(); on("#ansF", "submit", e => { e.preventDefault(); if (!input.value.trim()) return; resolve(checkTyped(input.value, q.answers), input.value); }, p); }
     if (tiles) bindTiles(p, q);
@@ -1435,6 +1471,7 @@
       return { type: blank, dict: w.cs, fill: w.cs, anagram: blank, build: "Začíná: " + (q.seq ? q.seq[0] : ""), fix: q.step === 2 ? "Správně: " + q.answers[0][0] + "…" : "Chyba bývá ve slovese (am/is/are, do/does) nebo ve členu (a/an)." }[q.mode];
     };
     const hintEl = p.querySelector("#skHint");
+    if (B.run && RUNX.has("wisp") && (typed || tiles)) hintEl.textContent = "✨ Bludička šeptá: začíná na " + (tiles ? q.seq[0] : q.answers[0])[0].toUpperCase();
     on("#useEmp", "click", e => {
       if (!B.uses.empatie || B.lock) return;
       if (!reveal(p, q)) return;
@@ -1514,11 +1551,11 @@
       if (res !== "skip") { B.parts[part].n++; if (ok) B.parts[part].ok++; }
       if (ok) { gradeOnce(f.wid, 3); f.hit = now + 150; B.lunge = now + 200; B.fx.push({ x: f.x, y: 20, t: now, c: "#f2c46d", txt: "✓" }); buzz("ok"); msg = res === "close" ? "Správně, jen drobný překlep. Správně se píše:" : "Správně!"; }
       else if (res === "skip") { msg = "Přeskočeno, do výsledku se nepočítá."; }
-      else { gradeOnce(f.wid, 1); B.shake = now + 300; B.fx.push({ x: 120, y: 40, t: now, c: "#f08a8a", txt: "✗" }); buzz("bad"); msg = res === "timeout" ? "Čas vypršel." : "Tohle není ono."; if (given && q.mode !== "build" && q.mode !== "anagram") msg += ` Napsal jsi: „${esc(given)}“.`; }
+      else { gradeOnce(f.wid, 1); B.shake = now + 300; B.fx.push({ x: 120, y: 40, t: now, c: "#f08a8a", txt: "✗" }); buzz("bad"); msg = res === "timeout" ? "Čas vypršel." : "Tohle není ono."; if (given && q.mode !== "build" && q.mode !== "anagram") msg += q.opts ? ` Vybral jsi: „${esc(given)}“.` : ` Napsal jsi: „${esc(given)}“.`; }
       f.hp = Math.max(0, B.plan.length - B.qi - 1);
     } else if (ok) {
       B.streak++; B.best = Math.max(B.best, B.streak);
-      const crit = B.streak >= 3 && res === "ok";
+      const crit = B.streak >= (B.run && RUNX.has("anvil") ? 2 : 3) && res === "ok";
       f.hp = Math.max(0, f.hp - (crit ? 2 : 1)); f.hit = now + 150; B.lunge = now + 200;
       if (!practice) gradeOnce(f.wid, B.missed[f.wid] ? 1 : 3);
       if (!q.counted) { q.counted = 1; if (q.mode === "fix" || q.mode === "build" || (f.w && f.w.gap)) nodeBump("grammar"); if (q.mode === "dict") nodeBump("listen"); }
@@ -1536,6 +1573,7 @@
       } else {
         msg = crit ? "Kritický zásah!" : "Zásah!";
         f.prevMode = q.mode; f.q = null;
+        if (f.wpool) { f.w = f.wpool[(f.wpool.indexOf(f.w) + 1) % f.wpool.length]; f.wid = f.w.id; }
       }
       if (res === "close") msg += " Skoro přesně, správně se píše:";
     } else {
@@ -1546,7 +1584,7 @@
       B.fx.push({ x: 120, y: 46, t: now, c: "#f08a8a", txt: dmg > 1 ? "-❤❤" : "-❤" });
       buzz("bad");
       msg = res === "timeout" ? `Čas vypršel. ${m.cs} útočí!` : `${m.cs} tě zasáh${m.fem ? "la" : "l"}.`;
-      if (given && q.mode !== "build" && q.mode !== "anagram") msg += ` Napsal jsi: „${esc(given)}“.`;
+      if (given && q.mode !== "build" && q.mode !== "anagram") msg += q.opts ? ` Vybral jsi: „${esc(given)}“.` : ` Napsal jsi: „${esc(given)}“.`;
       f.prevMode = q.mode; f.q = null; f.retried = false;
     }
     if (q.mode !== "speak") speak(q.say || w.en);
@@ -1609,24 +1647,29 @@
       return;
     }
     const win = kind === "win", dead = kind === "dead";
+    const rn = B.run && RUNX ? RUNX.afterBattle(kind, B) : null;
     if (win) B.xp += 5;
     if (win && !practice && !B.loot.length) B.loot.push(randomItem());
-    if (dead) { if (!practice) { st().deaths = (st().deaths || 0) + 1; V().pos = curMap().start; save(); } }
+    if (dead) { if (!practice) { st().deaths = (st().deaths || 0) + 1; if (!rn) V().pos = curMap().start; save(); } }
     else { B.loot.forEach(it => giveItem(it)); if (B.xp) addXp(B.xp); }
     const deathLine = pick([["You fall into the dark...", "Padáš do tmy..."], ["The monsters are strong today.", "Příšery jsou dnes silné."], ["Rest. Then try again.", "Odpočiň si. Pak to zkus znovu."]]);
     p.innerHTML = `<div class="b-result ${dead ? "dead" : ""}">
       <div class="glyph">${win ? "✦" : dead ? "☠" : "☾"}</div>
       <h2>${win ? "Vítězství!" : dead ? "Padl jsi" : "Ustoupil jsi"}</h2>
       ${dead ? `<div class="taunt-line">„${esc(deathLine[0])}“ <span class="soft">${esc(deathLine[1])}</span></div>
-        <p class="soft small">${practice ? "Byl to jen trénink, nic jsi neztratil." : `Probudíš se u vstupu. ${B.xp ? `Kořist a ${B.xp} XP z tohoto souboje se rozplynuly.` : "Kořist z tohoto souboje se rozplynula."} Slova ti zůstávají.`}</p>`
+        <p class="soft small">${practice ? "Byl to jen trénink, nic jsi neztratil." : rn ? "Vánice tě odnese zpátky na náměstí. Slova, hvězdy a krystaly ti zůstanou, jiskry, požehnání a předměty z výpravy se rozplynou." : `Probudíš se u vstupu. ${B.xp ? `Kořist a ${B.xp} XP z tohoto souboje se rozplynuly.` : "Kořist z tohoto souboje se rozplynula."} Slova ti zůstávají.`}</p>`
         : `<p class="soft small">${win ? (practice ? "Trénink hotový." : "Všechny příšery jsou poražené.") : "Příšery, které zůstaly, se vrátí."}</p>`}
       <div class="stats-row"><div><b>${dead ? 0 : "+" + B.xp}</b><small>XP</small></div><div><b>${B.won}/${B.foes.length}</b><small>poražených</small></div><div><b>×${B.best}</b><small>combo</small></div></div>
-      ${B.loot.length && !dead ? `<div class="loot">${B.loot.map(itemLine).join("")}</div>` : ""}
+      ${B.loot.length && !dead ? `<div class="loot">${B.loot.map(itemLine).join("")}</div>` : ""}${rn && rn.html ? rn.html : ""}
       ${freePoints() && !dead ? `<button class="ghost" id="toSkills">🌳 Máš volný bod schopností</button>` : ""}
-      <button class="primary big" id="backRoom">${dead ? "Probudit se" : B.topic ? "Zpět do Knihy kouzel" : B.train ? "Zpět ke stromu" : "Zpět na mapu"}</button></div>`;
+      <button class="primary big" id="backRoom">${dead ? "Probudit se" : rn && rn.label ? rn.label : B.topic ? "Zpět do Knihy kouzel" : B.train ? "Zpět ke stromu" : "Zpět na mapu"}</button></div>`;
     if (win) buzz("win"); else if (dead) buzz("bad");
     bindSpeak(p);
-    on("#backRoom", "click", () => go(B.topic ? "gram" : B.train ? "tree" : "game", B.topic || undefined), p);
+    on("#backRoom", "click", () => {
+      if (rn && rn.dead) return RUNX.endRun("fall");
+      go(B.topic ? "gram" : B.train ? "tree" : "game", B.topic || undefined);
+      if (rn && rn.next) setTimeout(rn.next, 200);
+    }, p);
     on("#toSkills", "click", () => go("skills"), p);
   }
 
@@ -1699,7 +1742,7 @@
     h(`<section class="screen menu">
       ${back("game", "Zpět do hry")}
       <h1>Menu</h1>
-      <div class="panel"><b>Úroveň ${lv.lvl} · ${lv.title}</b><span class="soft">${S.xp} XP · epizoda ${ep.n}: ${esc(ep.title)}</span></div>
+      <div class="panel"><b>Úroveň ${lv.lvl} · ${lv.title}</b><span class="soft">${S.xp} XP${S.meta ? ` · ${S.meta.crystals} 💎` : ""} · epizoda ${ep.n}: ${esc(ep.title)}</span></div>
       <div class="list">
         <button class="list-item" data-go="tree"><b>🌳 Strom dovedností</b><small>Epizody, uzly, zkoušky a odznaky</small></button>
         <button class="list-item" data-go="book"><b>📘 Kniha kouzel</b><small>Gramatika jako myšlenkové mapy</small></button>
@@ -1886,6 +1929,19 @@
   // ---------- Offline ----------
   if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js").catch(() => {});
 
-  window.__duse = { get state() { return S; }, go, get game() { return game; }, nextStep, riddleState, get battle() { return battle; }, makeError, checkTyped, V, travel, nodes, epNow, examPlan, examReady, monsterType, speechScore, makeGrid, puzzleDone, drillWords, resolve: (r, g) => resolve(r, g) };
+  // ---------- Roguelite výpravy (run.js) ----------
+  if (window.RUN) {
+    RUNX = window.RUN.install({
+      S: () => S, save, V, M, EPS, go, screens, h, on, esc, back, bindBack, bindSpeak, speakBtn, speak, toast, buzz, dialog, refreshQuest, refreshHud, curMap,
+      wordById, dueIds, epNow, epWords, grade, learnWord, shuffle, skill, randomItem, giveItem, itemLine, checkTyped, coreEn, examReady, examRec, hasBadge, todayKey, bossAt,
+      battle: (cfg) => { act(); practice = false; go("battle", cfg); }, quiet, addXp,
+      sheet: (html) => { const p = document.getElementById("sheet"); sheetMode = "object"; p.innerHTML = html; return p; },
+      idle: () => idleSheet(),
+      ambush: (msg) => { buzz("bad"); toast(msg); const el = document.getElementById("stage"); if (el) el.classList.add("ambush"); }
+    });
+    RUNX.boot();
+  }
+
+  window.__duse = { get RUNX() { return RUNX; }, get state() { return S; }, go, get game() { return game; }, nextStep, riddleState, get battle() { return battle; }, makeError, checkTyped, V, travel, nodes, epNow, examPlan, examReady, monsterType, speechScore, makeGrid, puzzleDone, drillWords, resolve: (r, g) => resolve(r, g) };
   go("game");
 })();
