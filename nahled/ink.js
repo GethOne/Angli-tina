@@ -231,7 +231,7 @@
   const fontsReady = (document.fonts && document.fonts.load) ? Promise.all([document.fonts.load('40px "Caveat Brush"'), document.fonts.load('20px "Patrick Hand"')]).catch(() => {}) : Promise.resolve();
 
   // ---------- Postavy (siluety) ----------
-  const LOOK_IDX = { hero: 0, villager: 1, elin: 2, mara: 3, guard: 4, tom: 5, oldman: 6, smith: 7 };
+  const LOOK_IDX = { hero: 1, villager: 0, elin: 2, mara: 3, guard: 4, tom: 5, oldman: 6, smith: 7 };
   // barevné siluety s tušovým obrysem (jako portrét na kartě hrdiny)
   // postavy a příšery: černé siluety s bílýma očima (jako v návrhu siluet)
   const PCOL = PEOPLE.map(() => Kc), MCOL = MONS.map(() => Kc);
