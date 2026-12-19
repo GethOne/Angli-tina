@@ -6,8 +6,9 @@
   const K = 4, T = 16, S = T * K; // rozlišení: 1 herní pixel = 4 skutečné
   const INK = "#1d1b20", PAPER = "#f3ead6", PAPER2 = "#eadcbf", PAPER3 = "#dccaa6", RED = "#d9503f", GOLD = "#f2c03c", TEAL = "#7fb8c9", NIGHT = "#2f3a5c";
   // barvy jako na kartě hrdiny: ploché výplně, tuš kolem
-  const GREEN = "#6f9a4e", DKGREEN = "#4b7445", GRASS = "#a9c47f", GRASS2 = "#93b46b", BLUE = "#5f86b8", WATER = "#86aed8", ORANGE = "#e58a3a", PURPLE = "#8b6bb3",
-    WOOD = "#c79463", WOOD2 = "#a4774f", WOOD3 = "#8a5e3c", STONE = "#cfd2d8", STONE2 = "#a9a7b0", SAND = "#e6cf9f", SKIN = "#f2cca4", ROCK = "#2c2a31";
+  // Přísně podle černobílých návrhů: papír, tuš, jen červená, zlatá, tyrkysová voda a noční modř
+  const GREEN = PAPER, DKGREEN = INK, GRASS = PAPER, GRASS2 = PAPER2, BLUE = NIGHT, WATER = TEAL, ORANGE = GOLD, PURPLE = NIGHT,
+    WOOD = PAPER2, WOOD2 = PAPER3, WOOD3 = INK, STONE = PAPER2, STONE2 = PAPER3, SAND = PAPER2, SKIN = PAPER, ROCK = "#cbbb98";
   let seed = 7;
   const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const rr = (a, b) => a + R() * (b - a);
@@ -96,7 +97,7 @@
   
   const PEOPLE = [
     ['a brave hero', 'odvážný hrdina', () =>
-      `<path d="M-26 -100L-34 -30L30 -30L22 -100Z" fill="${Rc}"/>` + B(El(-24, -80, 14, 20)) + B(El(-24, -104, 12, 7)) + legs(-8, 8, -36) +
+      B('M-26 -100L-34 -30L30 -30L22 -100Z') + B(El(-24, -80, 14, 20)) + B(El(-24, -104, 12, 7)) + legs(-8, 8, -36) +
       B('M-18 -100Q-22 -60 -18 -34L18 -34Q22 -60 18 -100Q0 -106 -18 -100Z') + Wt('M-18 -54h36v4h-36z') + st('M-18 -94L-30 -64L-24 -48', 7) +
       st('M18 -94L30 -110L34 -122', 7) + B('M32 -126L36 -168L40 -126Z') + st('M26 -126h18', 4) +
       B(El(0, -122, 17, 18)) + B('M-24 -128Q0 -150 24 -128Q0 -134 -24 -128Z') + B('M-14 -136Q0 -156 16 -136Z') + st('M10 -146q14 -18 28 -16', 3) +
@@ -230,10 +231,10 @@
   const fontsReady = (document.fonts && document.fonts.load) ? Promise.all([document.fonts.load('40px "Caveat Brush"'), document.fonts.load('20px "Patrick Hand"')]).catch(() => {}) : Promise.resolve();
 
   // ---------- Postavy (siluety) ----------
-  const LOOK_IDX = { hero: 0, villager: 1, elin: 2, mara: 3, guard: 4, tom: 5, oldman: 6, smith: 7 };
+  const LOOK_IDX = { hero: 1, villager: 0, elin: 2, mara: 3, guard: 4, tom: 5, oldman: 6, smith: 7 };
   // barevné siluety s tušovým obrysem (jako portrét na kartě hrdiny)
-  const PCOL = [BLUE, GREEN, PURPLE, ORANGE, STONE2, GOLD, WOOD2, RED];
-  const MCOL = [STONE2, TEAL, RED, GREEN, "#6b6672", WOOD, STONE2, PURPLE, BLUE, STONE2, DKGREEN, "#a9cbe8"];
+  // postavy a příšery: černé siluety s bílýma očima (jako v návrhu siluet)
+  const PCOL = PEOPLE.map(() => Kc), MCOL = MONS.map(() => Kc);
   const OUTLINE = `<filter id="ol" x="-20%" y="-20%" width="140%" height="140%"><feMorphology in="SourceAlpha" operator="dilate" radius="3.2" result="d"/><feFlood flood-color="${INK}"/><feComposite in2="d" operator="in" result="o"/><feMerge><feMergeNode in="o"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
   const tint = (svg, col) => svg.split(`"${Kc}"`).join(`"${col}"`).split('"#000001"').join(`"${INK}"`);
   const peopleSvg = PEOPLE.map((p, i) => tint(p[2](), PCOL[i]));
@@ -245,7 +246,7 @@
     const i = LOOK_IDX[look] != null ? LOOK_IDX[look] : 1;
     const body = dir === "up" ? backSvg[i] : peopleSvg[i];
     const tilt = frame === 1 ? -5 : frame === 3 ? 5 : 0, flip = dir === "right" ? -1 : 1;
-    const g = `<defs>${OUTLINE}</defs><g filter="url(#ol)"><g transform="scale(${flip},1) rotate(${tilt})">${body}</g></g>`;
+    const g = `<g transform="scale(${flip},1) rotate(${tilt})">${body}</g>`;
     return (charCache[key] = svgCanvas(16 * K * 2, 24 * K * 2, "-64 -186 128 192", g));
   }
 
@@ -264,28 +265,28 @@
     const b = bboxOf(monSvg[i]) || { x: -80, y: -160, width: 160, height: 160 };
     const side = Math.max(b.width, b.height) + 10, cx = b.x + b.width / 2;
     const vb = `${f(cx - side / 2)} ${f(4 - side)} ${f(side)} ${f(side)}`;
-    return svgCanvas(16 * K * 2, 16 * K * 2, vb, `<defs>${OUTLINE}</defs><g filter="url(#ol)">${monSvg[i]}</g>`);
+    return svgCanvas(16 * K * 2, 16 * K * 2, vb, monSvg[i]);
   }
 
   // ---------- Předměty (64×64, podlaha dole) ----------
   const OBJ = {
     crate: () => { setSeed(11); return poly([[12, 24], [44, 24], [52, 16], [20, 16]], { fill: WOOD2 }) + poly([[44, 24], [52, 16], [52, 50], [44, 58]], { fill: WOOD3 }) + rect(12, 24, 32, 34, { fill: WOOD }) + LL([[12, 35, 44, 35], [12, 47, 44, 47], [13, 25, 43, 57], [44, 26, 51, 18]], 1.6) + hatchPoly([[44, 24], [52, 16], [52, 50], [44, 58]], 60, 4, 1.1); },
     barrel: () => { setSeed(12); return `<path d="M16 22Q11 40 16 58L48 58Q53 40 48 22Z" fill="${WOOD}" stroke="${INK}" stroke-width="2.2"/>` + blob(32, 22, 16, 5, { fill: WOOD2 }) + LL([[14, 32, 50, 32], [14, 48, 50, 48]], 3.2) + LL([[24, 25, 23, 57], [40, 25, 41, 57]], 1.2) + hatchRect(40, 26, 9, 30, 70, 3.5, 1); },
-    table: () => { setSeed(13); return LL([[16, 34, 14, 58], [48, 34, 50, 58], [24, 34, 24, 52], [40, 34, 40, 52]], 3) + poly([[8, 34], [56, 34], [52, 24], [12, 24]], { fill: WOOD }) + rect(8, 34, 48, 5, { fill: INK }) + `<path d="M22 22v-9h8v9z" fill="${PAPER}" stroke="${INK}" stroke-width="1.6"/>` + L(30, 15, 34, 18, 1.6) + blob(41, 21, 5, 2.5, { fill: RED, w: 1.4 }); },
-    chest: () => { setSeed(14); return `<path d="M10 30Q10 14 32 14Q54 14 54 30Z" fill="${RED}" stroke="${INK}" stroke-width="2.2"/>` + rect(10, 30, 44, 28, { fill: RED }) + LL([[18, 15, 18, 58], [46, 15, 46, 58]], 4) + L(10, 31, 54, 31, 2.5) + rect(27, 27, 10, 11, { fill: GOLD, w: 1.6 }) + dot(32, 33, 1.4) + hatchRect(11, 44, 42, 13, -30, 4, 1); },
+    table: () => { setSeed(13); return LL([[16, 34, 14, 58], [48, 34, 50, 58], [24, 34, 24, 52], [40, 34, 40, 52]], 3.4, WOOD3) + LL([[16, 34, 14, 58], [48, 34, 50, 58]], 1) + poly([[8, 34], [56, 34], [52, 24], [12, 24]], { fill: WOOD }) + LL([[20, 25, 18, 33], [32, 25, 32, 33], [44, 25, 46, 33]], 0.9, WOOD3) + rect(8, 34, 48, 5, { fill: WOOD3 }) + `<path d="M18 26v-11h9v11z" fill="${STONE}" stroke="${INK}" stroke-width="1.6"/><path d="M27 17q5 1 0 7" stroke="${INK}" stroke-width="1.6" fill="none"/>` + `<path d="M19 15q4 -3 7 0" stroke="${PAPER}" stroke-width="2" fill="none"/>` + blob(38, 25, 8, 3.5, { fill: SAND, w: 1.4 }) + LL([[34, 24, 36, 26], [39, 23, 41, 25]], 0.9, WOOD3) + blob(48, 27, 3, 2, { fill: RED, w: 1 }); },
+    chest: () => { setSeed(14); return  `<path d="M10 30Q10 14 32 14Q54 14 54 30Z" fill="${RED}" stroke="${INK}" stroke-width="2.2"/>` + rect(10, 30, 44, 28, { fill: RED }) + LL([[18, 15, 18, 58], [46, 15, 46, 58]], 4) + L(10, 31, 54, 31, 2.5) + rect(27, 27, 10, 11, { fill: GOLD, w: 1.6 }) + dot(32, 33, 1.4) + hatchRect(11, 44, 42, 13, -30, 4, 1) + [14, 50].map(x => dot(x, 36, 1.4) + dot(x, 50, 1.4)).join(""); },
     chestOpen: () => { setSeed(15); return `<path d="M10 22Q12 6 32 6Q52 6 54 22Z" fill="${PAPER3}" stroke="${INK}" stroke-width="2"/>` + rect(10, 30, 44, 28, { fill: RED }) + poly([[10, 30], [54, 30], [50, 22], [14, 22]], { fill: INK }) + LL([[18, 30, 18, 58], [46, 30, 46, 58]], 4) + dot(26, 26, 3, GOLD) + dot(36, 25, 3, GOLD); },
     scroll: () => { setSeed(16); return `<path d="M14 40Q32 34 50 40L50 52Q32 46 14 52Z" fill="${PAPER}" stroke="${INK}" stroke-width="1.8"/>` + blob(14, 46, 4, 7, { fill: PAPER2, w: 1.6 }) + blob(50, 46, 4, 7, { fill: PAPER2, w: 1.6 }) + LL([[21, 43, 42, 42], [21, 47, 38, 46]], 1) + dot(36, 50, 3, RED); },
-    window: () => { setSeed(17); return rect(10, 6, 44, 44, { fill: INK }) + rect(14, 10, 36, 36, { fill: NIGHT, w: 1.4 }) + LL([[32, 10, 32, 46], [14, 28, 50, 28]], 3.4, INK) + stipRect(16, 12, 32, 32, 9, 1.3, PAPER) + rect(8, 50, 48, 5, { fill: WOOD }); },
-    fireplace: () => { setSeed(18); let s = rect(4, 4, 56, 56, { fill: STONE }); for (let y = 8; y < 58; y += 9) s += L(5, y, 59, y, 1.1); s += `<path d="M14 60V32Q14 18 32 18Q50 18 50 32V60Z" fill="${INK}"/>` + `<path d="M22 58Q20 46 28 40Q28 48 32 46Q30 36 38 32Q36 44 44 46Q46 54 42 58Z" fill="${RED}" stroke="${INK}" stroke-width="1.4"/>` + `<path d="M28 58Q27 50 32 48Q34 53 37 52Q38 56 36 58Z" fill="${GOLD}"/>` + rect(0, 0, 64, 7, { fill: STONE2 }); return s; },
+    window: () => { setSeed(17); return rect(10, 6, 44, 44, { fill: INK }) + rect(14, 10, 36, 36, { fill: NIGHT, w: 1.4 }) + stipRect(16, 12, 32, 32, 12, 1.3, PAPER) + `<path d="M15 44Q20 30 32 28Q44 30 49 44Z" fill="${PAPER}" opacity=".85"/>` + LL([[32, 10, 32, 46], [14, 28, 50, 28]], 3.4, INK) + `<path d="M6 4Q14 24 10 52L18 52Q16 26 22 4Z" fill="${RED}" stroke="${INK}" stroke-width="1.6"/><path d="M58 4Q50 24 54 52L46 52Q48 26 42 4Z" fill="${RED}" stroke="${INK}" stroke-width="1.6"/>` + rect(4, 2, 56, 4, { fill: WOOD3, w: 1.4 }) + rect(8, 50, 48, 5, { fill: WOOD }) + blob(20, 48, 4, 3, { fill: ORANGE, w: 1.2 }) + L(20, 45, 22, 40, 1, GREEN); },
+    fireplace: () => { setSeed(18); let s = `<circle cx="32" cy="46" r="34" fill="${GOLD}" opacity=".2"/>` + rect(4, 4, 56, 56, { fill: STONE }); for (let y = 8; y < 58; y += 9) { s += L(5, y, 59, y, 1.1); for (let x = (y % 2 ? 10 : 18); x < 58; x += 16) s += L(x, y, x, y + 9, 1); } s += `<path d="M14 60V32Q14 18 32 18Q50 18 50 32V60Z" fill="${INK}"/>` + `<path d="M22 58Q20 46 28 40Q28 48 32 46Q30 36 38 32Q36 44 44 46Q46 54 42 58Z" fill="${RED}" stroke="${INK}" stroke-width="1.4"/>` + `<path d="M28 58Q27 50 32 48Q34 53 37 52Q38 56 36 58Z" fill="${GOLD}"/>` + blob(26, 58, 8, 3, { fill: WOOD3, w: 1.2 }) + blob(38, 58, 8, 3, { fill: WOOD2, w: 1.2 }) + L(32, 20, 32, 30, 1.2) + `<path d="M24 30h16l-2 9q-6 4 -12 0z" fill="${ROCK}" stroke="${INK}" stroke-width="1.4"/>` + rect(0, 0, 64, 7, { fill: STONE2 }) + blob(14, 0, 4, 3.5, { fill: GREEN, w: 1.2 }) + rect(46, -4, 7, 5, { fill: RED, w: 1.2 }); return s; },
     mirror: () => { setSeed(19); return blob(32, 28, 17, 23, { fill: INK, jit: 0.02 }) + blob(32, 28, 12, 18, { fill: TEAL, w: 1.4, jit: 0.02 }) + LL([[25, 18, 30, 13], [24, 26, 34, 15]], 1.6, PAPER) + dot(32, 4, 2.5, GOLD); },
     plant: () => { setSeed(20); return [[-30, 18], [-12, 24], [6, 24], [24, 20], [-2, 28]].map(([a, l]) => { const r = a * Math.PI / 180, x = 32 + Math.sin(r) * l, y = 40 - Math.cos(r) * l; return L(32, 42, x, y + 4, 1.6) + blob(x, y, 5, 8, { fill: GREEN, w: 1.6 }); }).join("") + poly([[20, 40], [44, 40], [40, 58], [24, 58]], { fill: ORANGE }) + rect(18, 38, 28, 5, { fill: PAPER2, w: 1.6 }); },
-    bench: () => { setSeed(21); return LL([[10, 38, 8, 58], [54, 38, 56, 58], [14, 38, 14, 54], [50, 38, 50, 54]], 3) + poly([[4, 38], [60, 38], [56, 30], [8, 30]], { fill: WOOD }) + rect(4, 38, 56, 5, { fill: INK }) + L(12, 34, 52, 34, 1); },
-    candle: () => { setSeed(22); return blob(32, 56, 12, 4, { fill: PAPER3, w: 1.6 }) + rect(27, 30, 10, 26, { fill: PAPER, w: 1.8 }) + L(32, 30, 32, 25, 1.4) + `<path d="M32 10Q38 18 35 24Q32 27 29 24Q26 18 32 10Z" fill="${GOLD}" stroke="${INK}" stroke-width="1.4"/>`; },
+    bench: () => { setSeed(21); return LL([[10, 38, 8, 58], [54, 38, 56, 58], [14, 38, 14, 54], [50, 38, 50, 54]], 3.4, WOOD3) + poly([[4, 38], [60, 38], [56, 30], [8, 30]], { fill: WOOD }) + rect(4, 38, 56, 5, { fill: WOOD3 }) + L(12, 34, 52, 34, 0.9, WOOD3) + blob(42, 30, 10, 4, { fill: BLUE, w: 1.4 }) + LL([[36, 30, 48, 30]], 0.8); },
+    candle: () => { setSeed(22); return `<circle cx="32" cy="22" r="20" fill="${GOLD}" opacity=".22"/>` + blob(32, 56, 13, 4.5, { fill: STONE2, w: 1.6 }) + `<path d="M44 56q8 -2 6 -8" stroke="${INK}" stroke-width="1.6" fill="none"/>` + rect(27, 30, 10, 26, { fill: PAPER, w: 1.8 }) + `<path d="M27 32q2 6 4 1q2 4 4 -1" stroke="${INK}" stroke-width="1" fill="${PAPER}"/>` + L(32, 30, 32, 25, 1.4) + `<path d="M32 10Q38 18 35 24Q32 27 29 24Q26 18 32 10Z" fill="${GOLD}" stroke="${INK}" stroke-width="1.4"/><path d="M32 17q2 4 0 7q-2 -3 0 -7z" fill="${ORANGE}"/>`; },
     trapdoor: () => { setSeed(23); return rect(8, 10, 48, 46, { fill: WOOD2, w: 2.4 }) + LL([[20, 11, 20, 55], [32, 11, 32, 55], [44, 11, 44, 55]], 1.2) + rect(8, 18, 48, 4, { fill: INK, w: 1 }) + rect(8, 44, 48, 4, { fill: INK, w: 1 }) + blob(32, 33, 5, 5, { fill: "none", w: 2.2 }) + hatchRect(9, 11, 46, 44, 45, 7, 0.8); },
-    armchair: () => { setSeed(24); return `<path d="M14 40V16Q14 8 32 8Q50 8 50 16V40Z" fill="${RED}" stroke="${INK}" stroke-width="2.2"/>` + rect(8, 34, 48, 16, { fill: RED }) + blob(10, 36, 5, 8, { fill: RED }) + blob(54, 36, 5, 8, { fill: RED }) + LL([[12, 50, 12, 58], [52, 50, 52, 58]], 3.2) + hatchRect(15, 12, 34, 22, 60, 5, 1); },
+    armchair: () => { setSeed(24); return `<path d="M14 40V16Q14 8 32 8Q50 8 50 16V40Z" fill="${RED}" stroke="${INK}" stroke-width="2.2"/>` + hatchRect(15, 12, 34, 22, 60, 6, 0.8) + [[24, 18], [40, 18], [32, 26]].map(([a, b]) => dot(a, b, 1.6, INK)).join("") + rect(8, 34, 48, 16, { fill: RED }) + blob(32, 35, 18, 4, { fill: GOLD, w: 1.4 }) + blob(10, 36, 5, 8, { fill: RED }) + blob(54, 36, 5, 8, { fill: RED }) + LL([[12, 50, 12, 58], [52, 50, 52, 58]], 3.2, WOOD3); },
     tissues: () => { setSeed(25); return rect(16, 38, 32, 18, { fill: TEAL }) + `<path d="M24 38Q22 22 32 20Q40 24 38 30Q44 30 40 38Z" fill="${PAPER}" stroke="${INK}" stroke-width="1.6"/>` + L(20, 47, 44, 47, 1); },
     rug: () => { setSeed(26); return rect(4, 14, 56, 42, { fill: RED }) + rect(10, 20, 44, 30, { fill: "none", w: 1.4 }) + blob(32, 35, 9, 7, { fill: GOLD, w: 1.4 }) + LL([[6, 10, 6, 14], [14, 10, 14, 14], [22, 10, 22, 14], [30, 10, 30, 14], [38, 10, 38, 14], [46, 10, 46, 14], [54, 10, 54, 14], [6, 56, 6, 60], [14, 56, 14, 60], [22, 56, 22, 60], [30, 56, 30, 60], [38, 56, 38, 60], [46, 56, 46, 60], [54, 56, 54, 60]], 1.2); },
-    desk: () => { setSeed(27); return rect(8, 34, 10, 24, { fill: WOOD2 }) + rect(46, 34, 10, 24, { fill: WOOD2 }) + poly([[4, 34], [60, 34], [56, 24], [8, 24]], { fill: WOOD }) + rect(4, 34, 56, 4, { fill: INK }) + poly([[18, 30], [36, 30], [38, 24], [20, 24]], { fill: PAPER, w: 1.4 }) + LL([[42, 30, 52, 12]], 1.6) + `<path d="M52 12Q58 10 56 18Z" fill="${PAPER}" stroke="${INK}" stroke-width="1.2"/>`; },
+    desk: () => { setSeed(27); return rect(40, 14, 9, 10, { fill: INK, w: 1 }) +  rect(8, 34, 10, 24, { fill: WOOD2 }) + rect(46, 34, 10, 24, { fill: WOOD2 }) + poly([[4, 34], [60, 34], [56, 24], [8, 24]], { fill: WOOD }) + rect(4, 34, 56, 4, { fill: INK }) + poly([[18, 30], [36, 30], [38, 24], [20, 24]], { fill: PAPER, w: 1.4 }) + LL([[42, 30, 52, 12]], 1.6) + `<path d="M52 12Q58 10 56 18Z" fill="${PAPER}" stroke="${INK}" stroke-width="1.2"/>`; },
     clock: () => { setSeed(28); return blob(32, 26, 18, 18, { fill: PAPER, w: 2.6, jit: 0.02 }) + LL([[32, 26, 32, 14], [32, 26, 40, 30]], 2.2) + [0, 1, 2, 3].map(i => dot(32 + Math.cos(i * Math.PI / 2) * 14, 26 + Math.sin(i * Math.PI / 2) * 14, 1.6)).join("") + L(32, 44, 32, 54, 1.6) + dot(32, 56, 3, GOLD); },
     bookshelf: () => { setSeed(29); let s = rect(6, 2, 52, 56, { fill: INK }); const cols = [PAPER, RED, PAPER2, TEAL, GOLD, PAPER, RED]; [8, 26, 44].forEach((y, k) => { let x = 10; while (x < 52) { const w = 4 + Math.floor(R() * 4), h = 12 + Math.floor(R() * 4); s += rect(x, y + 16 - h, w, h, { fill: cols[(x + k) % cols.length], w: 1, over: 0.3 }); x += w + 1; } }); return s; },
     lamp: () => { setSeed(30); return L(32, 24, 32, 56, 2.4) + blob(32, 58, 10, 3, { fill: INK }) + poly([[22, 26], [42, 26], [38, 10], [26, 10]], { fill: GOLD }) + hatchRect(34, 12, 7, 13, 70, 3, 0.8); },
@@ -375,8 +376,29 @@
 
   // ---------- Mapy: ploché barvy, tuš, šrafy ----------
   const BLOCK = "wTPorfW=xFMN#";
-  const ROOF = { red: RED, blue: BLUE, green: GREEN, brown: WOOD2 };
-  const BASE = { ".": GRASS, ",": GRASS, '"': GRASS, c: STONE2, p: SAND, w: WATER, b: WATER, T: GRASS, P: GRASS, o: GRASS, r: GRASS, f: GRASS, W: STONE, _: WOOD, s: STONE, d: "#cdbb94", x: ROCK, F: GRASS, M: GRASS, N: PAPER, n: PAPER };
+  const ROOF = { red: RED, blue: INK, green: INK, brown: INK };
+  const BASE = { ".": GRASS, ",": GRASS, '"': GRASS, c: STONE2, p: SAND, w: WATER, b: WATER, T: GRASS, P: GRASS, o: GRASS, r: GRASS, f: GRASS, W: STONE, _: WOOD, s: STONE, d: PAPER, x: ROCK, F: GRASS, M: GRASS, N: PAPER, n: PAPER };
+  // Kulisy: nehratelné drobnosti, které dělají místnost útulnou (kreslí se do podlahy/zdi)
+  const DECOR = {
+    shelf: (X, Y) => rect(X + 4, Y + 30, 56, 5, { fill: WOOD, w: 1.6 }) + LL([[X + 10, Y + 35, X + 14, Y + 42], [X + 54, Y + 35, X + 50, Y + 42]], 1.6) +
+      `<path d="M${X + 10} ${Y + 30}v-10q0 -4 4 -4h2q4 0 4 4v10z" fill="${TEAL}" stroke="${INK}" stroke-width="1.4"/>` + rect(X + 24, Y + 18, 9, 12, { fill: RED, w: 1.4 }) + `<path d="M${X + 38} ${Y + 30}v-14h3v-4h4v4h3v14z" fill="${GREEN}" stroke="${INK}" stroke-width="1.4"/>` + blob(X + 54, Y + 25, 4, 5, { fill: GOLD, w: 1.3 }),
+    herbs: (X, Y) => L(X + 6, Y + 10, X + 58, Y + 10, 1.6, WOOD3) + [14, 30, 46].map((x, i) => L(X + x, Y + 10, X + x, Y + 18, 1) + `<path d="M${X + x - 6} ${Y + 18}L${X + x} ${Y + 44}L${X + x + 6} ${Y + 18}Z" fill="${[GREEN, DKGREEN, PURPLE][i]}" stroke="${INK}" stroke-width="1.3"/>` + LL([[X + x, Y + 20, X + x, Y + 40]], 0.8)).join(""),
+    frame: (X, Y) => rect(X + 14, Y + 10, 36, 28, { fill: WOOD, w: 1.8 }) + rect(X + 19, Y + 15, 26, 18, { fill: TEAL, w: 1.2 }) + poly([[X + 20, Y + 32], [X + 30, Y + 20], [X + 36, Y + 27], [X + 40, Y + 23], [X + 44, Y + 32]], { fill: GREEN, w: 1 }) + dot(X + 39, Y + 19, 2, GOLD),
+    pots: (X, Y) => L(X + 4, Y + 8, X + 60, Y + 8, 1.6, WOOD3) + blob(X + 20, Y + 28, 9, 9, { fill: STONE2, w: 1.6 }) + L(X + 20, Y + 8, X + 20, Y + 19, 1.2) + L(X + 20, Y + 37, X + 20, Y + 46, 2.4) + blob(X + 44, Y + 24, 7, 6, { fill: ORANGE, w: 1.6 }) + L(X + 44, Y + 8, X + 44, Y + 18, 1.2),
+    banner: (X, Y) => L(X + 12, Y + 6, X + 52, Y + 6, 2.2, WOOD3) + `<path d="M${X + 16} ${Y + 6}V${Y + 44}L${X + 32} ${Y + 36}L${X + 48} ${Y + 44}V${Y + 6}Z" fill="${BLUE}" stroke="${INK}" stroke-width="1.6"/>` + blob(X + 32, Y + 20, 6, 6, { fill: GOLD, w: 1.3 }),
+    cat: (X, Y) => blob(X + 32, Y + 42, 16, 10, { fill: ORANGE, w: 1.8 }) + blob(X + 18, Y + 36, 8, 7, { fill: ORANGE, w: 1.8 }) + `<path d="M${X + 12} ${Y + 32}l1 -8l5 5zM${X + 20} ${Y + 30}l4 -7l2 7z" fill="${ORANGE}" stroke="${INK}" stroke-width="1.4"/>` + LL([[X + 14, Y + 36, X + 17, Y + 37], [X + 20, Y + 36, X + 23, Y + 37]], 1.2) + `<path d="M${X + 46} ${Y + 46}q12 4 6 -8" stroke="${INK}" stroke-width="3.6" fill="none" stroke-linecap="round"/><path d="M${X + 46} ${Y + 46}q12 4 6 -8" stroke="${ORANGE}" stroke-width="1.8" fill="none" stroke-linecap="round"/>` + LL([[X + 28, Y + 36, X + 30, Y + 46], [X + 36, Y + 34, X + 38, Y + 46]], 1, WOOD3) + `<text x="${X + 40}" y="${Y + 26}" font-family="Georgia,serif" font-size="9" fill="${INK}" opacity=".7">z</text>`,
+    stool: (X, Y) => LL([[X + 22, Y + 40, X + 18, Y + 56], [X + 42, Y + 40, X + 46, Y + 56], [X + 32, Y + 42, X + 32, Y + 54]], 2.6, WOOD3) + blob(X + 32, Y + 38, 13, 5, { fill: WOOD, w: 1.8 }),
+    logs: (X, Y) => [[16, 48], [36, 48], [26, 38]].map(([a, b]) => blob(X + a, Y + b, 9, 7, { fill: WOOD, w: 1.6 }) + blob(X + a, Y + b, 4, 3, { fill: "none", stroke: WOOD3, w: 1 })).join(""),
+    sacks: (X, Y) => `<path d="M${X + 10} ${Y + 56}Q${X + 6} ${Y + 34} ${X + 16} ${Y + 28}L${X + 14} ${Y + 22}L${X + 26} ${Y + 22}L${X + 24} ${Y + 28}Q${X + 34} ${Y + 34} ${X + 30} ${Y + 56}Z" fill="${SAND}" stroke="${INK}" stroke-width="1.6"/>` + `<path d="M${X + 30} ${Y + 58}Q${X + 28} ${Y + 40} ${X + 38} ${Y + 36}L${X + 37} ${Y + 31}L${X + 48} ${Y + 31}L${X + 47} ${Y + 36}Q${X + 58} ${Y + 40} ${X + 54} ${Y + 58}Z" fill="${SAND}" stroke="${INK}" stroke-width="1.6"/>` + LL([[X + 14, Y + 24, X + 26, Y + 25], [X + 38, Y + 33, X + 47, Y + 34]], 1.6, WOOD3),
+    books: (X, Y) => rect(X + 16, Y + 46, 32, 8, { fill: RED, w: 1.4 }) + rect(X + 19, Y + 38, 28, 8, { fill: BLUE, w: 1.4 }) + rect(X + 17, Y + 30, 30, 8, { fill: GREEN, w: 1.4 }) + blob(X + 44, Y + 26, 4, 5, { fill: GOLD, w: 1.2 }),
+    basket: (X, Y) => `<path d="M${X + 14} ${Y + 40}h36l-4 16h-28z" fill="${WOOD}" stroke="${INK}" stroke-width="1.6"/>` + LL([[X + 18, Y + 46, X + 46, Y + 46], [X + 20, Y + 51, X + 44, Y + 51]], 1, WOOD3) + `<path d="M${X + 18} ${Y + 40}q14 -22 28 0" stroke="${INK}" stroke-width="1.8" fill="none"/>` + blob(X + 26, Y + 38, 5, 4, { fill: RED, w: 1.2 }) + blob(X + 36, Y + 37, 5, 4, { fill: GREEN, w: 1.2 }),
+    bones: (X, Y) => LL([[X + 16, Y + 40, X + 44, Y + 50], [X + 22, Y + 54, X + 40, Y + 36]], 3.2) + LL([[X + 16, Y + 40, X + 44, Y + 50], [X + 22, Y + 54, X + 40, Y + 36]], 1.6, PAPER) + [[16, 40], [44, 50], [22, 54], [40, 36]].map(([a, b]) => blob(X + a, Y + b, 2.6, 2.6, { fill: PAPER, w: 1.2 })).join(""),
+    skull: (X, Y) => `<path d="M${X + 22} ${Y + 48}Q${X + 18} ${Y + 30} ${X + 32} ${Y + 28}Q${X + 46} ${Y + 30} ${X + 42} ${Y + 48}L${X + 38} ${Y + 54}H${X + 26}Z" fill="${PAPER}" stroke="${INK}" stroke-width="1.8"/>` + blob(X + 27, Y + 40, 3.5, 4, { fill: INK, stroke: null }) + blob(X + 37, Y + 40, 3.5, 4, { fill: INK, stroke: null }) + LL([[X + 29, Y + 50, X + 29, Y + 54], [X + 32, Y + 50, X + 32, Y + 54], [X + 35, Y + 50, X + 35, Y + 54]], 1),
+    puddle: (X, Y) => blob(X + 32, Y + 40, 22, 9, { fill: TEAL, w: 1.6, jit: 0.15 }) + LL([[X + 20, Y + 38, X + 28, Y + 37], [X + 34, Y + 43, X + 42, Y + 42]], 1, PAPER),
+    rubble: (X, Y) => [[18, 46, 7], [30, 50, 9], [42, 44, 6], [26, 38, 5], [46, 54, 4]].map(([a, b, r]) => blob(X + a, Y + b, r, r * 0.8, { fill: STONE2, w: 1.4, jit: 0.25, n: 7 })).join(""),
+    candles: (X, Y) => [[22, 12], [32, 18], [42, 10]].map(([a, hh]) => rect(X + a - 3, Y + 54 - hh, 6, hh, { fill: PAPER, w: 1.3 }) + `<path d="M${X + a} ${Y + 44 - hh}q4 5 0 8q-4 -3 0 -8z" fill="${GOLD}" stroke="${INK}" stroke-width="1"/>`).join("") + `<circle cx="${X + 32}" cy="${Y + 36}" r="22" fill="${GOLD}" opacity=".18"/>`,
+    lantern: (X, Y) => L(X + 32, Y + 2, X + 32, Y + 12, 1.4) + rect(X + 24, Y + 12, 16, 20, { fill: GOLD, w: 1.8 }) + LL([[X + 32, Y + 12, X + 32, Y + 32], [X + 24, Y + 22, X + 40, Y + 22]], 1.2) + `<circle cx="${X + 32}" cy="${Y + 22}" r="24" fill="${GOLD}" opacity=".2"/>`
+  };
   function paintMap(map) {
     const w = map.tiles[0].length, h = map.tiles.length;
     const at = (x, y) => (y < 0 || y >= h || x < 0 || x >= w) ? (map.edge || "x") : map.tiles[y][x];
@@ -389,7 +411,7 @@
       const t = at(x, y);
       if (BLOCK.includes(t)) blocked[y * w + x] = 1;
       let col = BASE[t];
-      if (t === "=") col = map.cave ? ROCK : (at(x, y + 1) !== "=" && y + 1 < h ? pal[1] : ROCK);
+      if (t === "=") col = map.cave ? PAPER : (at(x, y + 1) !== "=" && y + 1 < h ? (map.id === "inn" ? GOLD : PAPER2) : INK);
       add(col || ROCK, x, y);
     }
     Object.keys(fills).forEach(c => { g += `<path d="${fills[c].join("")}" fill="${c}"/>`; });
@@ -418,23 +440,34 @@
         case "r": g += blob(X + 32, Y + 40, 24, 17, { fill: STONE, w: 2.2, jit: 0.15, n: 10 }) + hatchRect(X + 34, Y + 30, 20, 22, 60, 4, 1.1, INK) + blob(X + 32, Y + 40, 24, 17, { fill: "none", w: 0.1, stroke: null }); break;
         case "f": g += LL([[X, Y + 30, X + S, Y + 30], [X, Y + 44, X + S, Y + 44]], 5) + LL([[X, Y + 30, X + S, Y + 30], [X, Y + 44, X + S, Y + 44]], 2.4, WOOD) + rect(X + 26, Y + 20, 10, 34, { fill: WOOD, w: 1.8 }); break;
         case "W": for (let j = 0; j < 4; j++) g += LL([[X, Y + j * 16, X + S, Y + j * 16]], 1.4) + LL([0, 1].map(i => { const xx = X + (j % 2 ? 16 : 0) + i * 32; return [xx, Y + j * 16, xx, Y + j * 16 + 16]; }), 1.4); break;
-        case "_": { const segs = []; for (let j = 0; j < 4; j++) { segs.push([X, Y + j * 16, X + S, Y + j * 16]); const jx = X + ((x * 3 + j * 5) % 4) * 16 + 8; segs.push([jx, Y + j * 16, jx, Y + j * 16 + 16]); } g += LL(segs, 1.3, WOOD3, 0.4); if (R() < 0.4) g += LL([[X + rr(6, 30), Y + rr(5, 58), X + rr(34, 58), Y + rr(5, 58)]], 1, WOOD2, 0.3); break; }
-        case "s": g += LL([[X, Y, X + S, Y], [X, Y, X, Y + S], [X, Y + 32, X + S, Y + 32], [X + 32, Y, X + 32, Y + S]], 1.2, STONE2, 0.5); break;
-        case "d": g += stipRect(X, Y, S, S, 10, 1.2, WOOD3); if (R() < 0.15) g += blob(X + rr(14, 50), Y + rr(14, 50), 5, 3.5, { fill: STONE2, w: 1.2 }); break;
+        case "_": { const segs = []; for (let j = 0; j < 4; j++) { segs.push([X, Y + j * 16, X + S, Y + j * 16]); const jx = X + ((x * 3 + j * 5) % 4) * 16 + 8; segs.push([jx, Y + j * 16, jx, Y + j * 16 + 16]); } g += LL(segs, 1.3, WOOD3, 0.4); { const gr = []; for (let j = 0; j < 4; j++) if (R() < 0.6) { const yy = Y + j * 16 + rr(5, 11), xa = X + rr(2, 30); gr.push([xa, yy, xa + rr(10, 26), yy + rr(-1, 1)]); } g += LL(gr, 0.9, WOOD2, 0.3); }
+          if (R() < 0.18) { const kx = X + rr(10, 54), ky = Y + Math.floor(rr(0, 4)) * 16 + 8; g += blob(kx, ky, 3, 2, { fill: WOOD2, stroke: WOOD3, w: 0.9 }); }
+          { const nails = []; for (let j = 0; j < 4; j++) { const jx = X + ((x * 3 + j * 5) % 4) * 16 + 8; nails.push(dot(jx - 3, Y + j * 16 + 4, 0.9, WOOD3), dot(jx + 3, Y + j * 16 + 12, 0.9, WOOD3)); } g += nails.join(""); }
+          break; }
+        case "s": g += LL([[X, Y, X + S, Y], [X, Y, X, Y + S], [X, Y + 32, X + S, Y + 32], [X + 32, Y, X + 32, Y + S]], 1.2, STONE2, 0.5);
+          if (R() < 0.25) { const cx = X + rr(6, 40), cy = Y + rr(6, 40); g += LL([[cx, cy, cx + 6, cy + 4], [cx + 6, cy + 4, cx + 9, cy + 11]], 0.9, STONE2, 0.3); }
+          if (R() < 0.3) g += stipRect(X + 4, Y + 4, 56, 56, 4, 0.9, STONE2); break;
+        case "d": g += LL([[X, Y, X + S, Y], [X, Y, X, Y + S], [X, Y + 32, X + S, Y + 32], [X + 32, Y, X + 32, Y + S]], 0.6, "rgba(29,27,32,.18)", 0.2) + stipRect(X, Y, S, S, 6, 1, INK); for (let i = 0; i < 2; i++) if (R() < 0.3) g += blob(X + rr(10, 54), Y + rr(10, 54), rr(3, 6), rr(2.5, 4), { fill: STONE2, w: 1.1, jit: 0.2, n: 8 }); if (R() < 0.2) g += LL([[X + rr(5, 30), Y + rr(5, 59), X + rr(34, 59), Y + rr(5, 59)]], 0.9, WOOD3, 1); break;
         case "=": {
           const floorBelow = at(x, y + 1) !== "=" && y + 1 < h;
           if (map.cave) {
             const nearFloor = near(x, y, "_sd.") || "_sd".includes(at(x + 1, y + 1)) || "_sd".includes(at(x - 1, y + 1));
-            if (nearFloor) g += rect(X, Y, S, S, { fill: STONE2, stroke: null }) + hatchRect(X, Y, S, S, 45, 5, 1.3, INK) + (floorBelow ? hatchRect(X, Y, S, S, -45, 7, 1, INK) : "");
-            if (floorBelow) g += LL([[X, Y + S - 1, X + S, Y + S - 1]], 3);
+            const flo = (dx, dy) => "_sd.".includes(at(x + dx, y + dy));
+            if (nearFloor) g += hatchRect(X, Y, S, S, 45, 4, 1.3, INK) + hatchRect(X, Y, S, S, -45, 6, 1, INK);
+            else g += stipRect(X, Y, S, S, R() < 0.5 ? 14 : 5, 1.3, INK);
+            if (floorBelow) { g += rect(X, Y + S - 18, S, 18, { fill: PAPER, w: 2, over: 0 }); const b = [[X, Y + S - 9, X + S, Y + S - 9]]; for (let i = 0; i < 4; i++) { const xx = X + i * 16 + 8; b.push([xx, Y + S - 18, xx, Y + S - 9]); b.push([xx - 8, Y + S - 9, xx - 8, Y + S]); } g += LL(b, 1.2, INK, 0.3); }
+            const edge = []; if (flo(0, 1)) edge.push([X, Y + S, X + S, Y + S]); if (flo(0, -1)) edge.push([X, Y, X + S, Y]); if (flo(-1, 0)) edge.push([X, Y, X, Y + S]); if (flo(1, 0)) edge.push([X + S, Y, X + S, Y + S]);
+            g += LL(edge, 4, INK, 0.4);
           } else if (floorBelow) {
             const segs = [[X, Y + S - 2, X + S, Y + S - 2]];
-            for (let j = 0; j < 4; j++) { segs.push([X, Y + j * 14 + 4, X + S, Y + j * 14 + 4]); for (let i = 0; i < 2; i++) { const xx = X + (j % 2 ? 16 : 0) + i * 32 + 8; segs.push([xx, Y + j * 14 + 4, xx, Y + j * 14 + 18]); } }
-            g += LL(segs, 1.4, INK, 0.4) + rect(X, Y + S - 8, S, 7, { fill: pal[2] || WOOD3, w: 1.6, over: 0 });
+            if (map.id === "inn") { for (let i = 0; i < 4; i++) segs.push([X + i * 16 + 4, Y + 4, X + i * 16 + 4, Y + S - 8]); }
+            else for (let j = 0; j < 4; j++) { segs.push([X, Y + j * 14 + 4, X + S, Y + j * 14 + 4]); for (let i = 0; i < 2; i++) { const xx = X + (j % 2 ? 16 : 0) + i * 32 + 8; segs.push([xx, Y + j * 14 + 4, xx, Y + j * 14 + 18]); } }
+            g += LL(segs, 1.4, INK, 0.4) + rect(X, Y + S - 8, S, 7, { fill: INK, w: 1.6, over: 0 });
+            if (at(x, y - 1) === "=") g += rect(X, Y, S, 6, { fill: INK, w: 1.6, over: 0 });
           }
           break;
         }
-        case "F": for (let i = 0; i < 3; i++) { const cx = X + [16, 46, 30][i], cy = Y + [22, 26, 46][i]; g += rect(cx - 3, cy + 6, 6, 10, { fill: WOOD3, w: 1.2 }) + blob(cx, cy, 15, 13, { fill: i === 2 ? DKGREEN : GREEN, w: 1.8, jit: 0.1 }); } break;
+        case "F": for (let i = 0; i < 3; i++) { const cx = X + [16, 46, 30][i], cy = Y + [22, 26, 46][i]; g += rect(cx - 3, cy + 6, 6, 10, { fill: WOOD3, w: 1.2 }) + blob(cx, cy, 15, 13, { fill: i === 2 ? PAPER2 : PAPER, w: 1.8, jit: 0.1 }) + hatchCircle(cx, cy, 13, 4, 1, 0.3); } break;
         case "M": case "N": {
           g += poly([[X - 4, Y + 60], [X + 68, Y + 60], [X + 34, Y + 4]], { fill: STONE, w: 2.2 }) + hatchPoly([[X + 34, Y + 4], [X + 68, Y + 60], [X + 40, Y + 60]], 65, 5, 1.1);
           if (t === "N" || map.snow) g += `<path d="M${X + 22} ${Y + 24}L${X + 34} ${Y + 4}L${X + 47} ${Y + 26}L${X + 41} ${Y + 22}L${X + 35} ${Y + 30}L${X + 29} ${Y + 22}Z" fill="${PAPER}" stroke="${INK}" stroke-width="1.6"/>`;
@@ -445,6 +478,7 @@
       // stín pod stěnou interiéru
       if (!BLOCK.includes(t) && at(x, y - 1) === "=") g += hatchRect(X, Y, S, 12, -50, 5, 1.1, INK) + `<rect x="${X}" y="${Y}" width="${S}" height="10" fill="${INK}" opacity=".18"/>`;
     }
+    (map.decor || []).forEach(d => { if (DECOR[d.k]) { setSeed(d.x * 13 + d.y * 7 + 3); g += DECOR[d.k](d.x * S, d.y * S); } });
     const signs = [];
     (map.buildings || []).forEach(b => {
       g += building(b, signs);
@@ -490,7 +524,7 @@
 
   // ---------- Napojení na hru ----------
   if (window.ART) { window.ART.charSprite = charSprite; window.ART.paintMap = paintMap; }
-  if (window.MAPS) Object.values(window.MAPS).forEach(m => { m.bg = m.id === "world" ? DKGREEN : ROCK; });
+  if (window.MAPS) Object.values(window.MAPS).forEach(m => { m.bg = PAPER; m.dark = false; });
   window.INK = { K, DRAWS, flame, colors: { INK, PAPER, PAPER2, PAPER3, RED, GOLD, TEAL, NIGHT, GREEN, DKGREEN, BLUE, WATER, ORANGE, PURPLE, WOOD, STONE, ROCK },
     ready: () => Promise.all(pending.slice()) };
   // přednačíst postavy a příšery, ať jsou hned po startu
