@@ -1159,20 +1159,29 @@
     const k = name + (tint || "");
     if (sprCache[k]) return sprCache[k];
     const c = document.createElement("canvas"); window.drawSprite(c, name, 1);
-    if (tint) { const x = c.getContext("2d"); x.globalCompositeOperation = "source-atop"; x.fillStyle = tint; x.fillRect(0, 0, c.width, c.height); }
+    if (tint && !window.INK) { const x = c.getContext("2d"); x.globalCompositeOperation = "source-atop"; x.fillStyle = tint; x.fillRect(0, 0, c.width, c.height); }
     return (sprCache[k] = c);
   }
   // Pozadí boje: výřez mapy kolem hrdiny
   function battleBg(boss, H) {
     H = H || 72;
-    const bg = document.createElement("canvas"); bg.width = 144; bg.height = H;
+    const Q = window.INK ? 4 : 1;
+    const bg = document.createElement("canvas"); bg.width = 144 * Q; bg.height = H * Q;
     const g = bg.getContext("2d"), m = curMap(), v = V();
-    const ground = window.createWorld.paint(m).ground;
+    g.scale(Q, Q);
+    const P0 = window.createWorld.paint(m), gk = P0.k || 1, ground = { width: P0.ground.width / gk, height: P0.ground.height / gk };
     const pos = (v.posMap === m.id && v.pos) || m.start;
     const cw = Math.min(144, ground.width), ch = Math.min(H, ground.height);
     const sx = Math.max(0, Math.min(ground.width - cw, pos[0] * 16 + 8 - 72)), sy = Math.max(0, Math.min(ground.height - ch, pos[1] * 16 + 8 - Math.round(H * 0.62)));
-    g.fillStyle = "#000"; g.fillRect(0, 0, 144, H);
-    g.drawImage(ground, sx, sy, cw, ch, Math.round((144 - cw) / 2), H - ch, cw, ch);
+    g.fillStyle = window.INK ? "#2c2a31" : "#000"; g.fillRect(0, 0, 144, H);
+    g.drawImage(P0.ground, sx * gk, sy * gk, cw * gk, ch * gk, Math.round((144 - cw) / 2), H - ch, cw, ch);
+    if (window.INK) {
+      g.fillStyle = m.dark ? "rgba(29,27,32,.55)" : "rgba(243,234,214,.25)"; g.fillRect(0, 0, 144, H);
+      const vg = g.createRadialGradient(72, H * 0.55, 20, 72, H * 0.55, Math.max(90, H)); vg.addColorStop(0, "rgba(29,27,32,0)"); vg.addColorStop(1, boss ? "rgba(217,80,63,.55)" : "rgba(29,27,32,.45)"); g.fillStyle = vg; g.fillRect(0, 0, 144, H);
+      // rám jako tarotová karta
+      g.strokeStyle = "#1d1b20"; g.lineWidth = 1.2; g.strokeRect(2.5, 2.5, 139, H - 5); g.lineWidth = 0.4; g.strokeRect(4.5, 4.5, 135, H - 9);
+      return bg;
+    }
     g.fillStyle = m.dark ? "#000000a0" : "#00000038"; g.fillRect(0, 0, 144, H);
     const vg = g.createRadialGradient(72, H * 0.55, 20, 72, H * 0.55, Math.max(90, H)); vg.addColorStop(0, "#00000000"); vg.addColorStop(1, boss ? "#3a0010d0" : "#000000a0"); g.fillStyle = vg; g.fillRect(0, 0, 144, H);
     return bg;
@@ -1217,11 +1226,12 @@
     const n = battle.foes.length;
     battle.foes.forEach((f, i) => { f.x = n === 1 ? 46 : 20 + i * (56 / Math.max(1, n - 1)); f.base = 56 + (n > 1 && i % 2 ? 4 : 0); });
     let VH = 72, bg = null;
+    const BQ = window.INK ? 6 : 3;
     const fit = () => {
       const r = scene.getBoundingClientRect();
       const nh = r.width ? Math.max(56, Math.min(220, Math.round(144 * r.height / r.width))) : 72;
       if (bg && nh === VH) return;
-      VH = nh; cv.width = 144 * 3; cv.height = VH * 3; ctx.imageSmoothingEnabled = false;
+      VH = nh; cv.width = 144 * BQ; cv.height = VH * BQ; ctx.imageSmoothingEnabled = !!window.INK;
       bg = battleBg(!!cfg.exam, VH);
     };
     fit();
@@ -1236,9 +1246,9 @@
         if (left <= 0) resolve("timeout");
       }
       if (!battle) return;
-      ctx.setTransform(3, 0, 0, 3, B.shake > now ? (Math.random() - 0.5) * 6 : 0, 0);
-      ctx.fillStyle = "#000"; ctx.fillRect(-4, 0, 152, VH);
-      ctx.drawImage(bg, 0, 0);
+      ctx.setTransform(BQ, 0, 0, BQ, B.shake > now ? (Math.random() - 0.5) * 2 * BQ : 0, 0);
+      ctx.fillStyle = window.INK ? "#2c2a31" : "#000"; ctx.fillRect(-4, 0, 152, VH);
+      ctx.drawImage(bg, 0, 0, 144, VH);
       ctx.translate(0, Math.round((VH - 72) * 0.85));
       B.foes.forEach((f, i) => {
         if (f.state === "gone") return;
@@ -1247,19 +1257,19 @@
         ctx.globalAlpha = f.state === "alive" ? 1 : Math.max(0, 1 - (now - f.t) / 600);
         if (f.state !== "alive" && ctx.globalAlpha <= 0) { f.state = "gone"; ctx.globalAlpha = 1; return; }
         const base = f.base || 56;
-        ctx.fillStyle = "#00000066"; ctx.beginPath(); ctx.ellipse(f.x, base, m.boss ? 18 : 9, 3, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = "rgba(29,27,32,.35)"; ctx.beginPath(); ctx.ellipse(f.x, base, m.boss ? 18 : 9, 3, 0, 0, 7); ctx.fill();
         const scale = (m.boss ? 2.8 : 1.6) * (i === B.cur && f.state === "alive" && !m.boss ? 1.1 : 1);
         const w = 16 * scale;
         ctx.drawImage(img, f.x - w / 2, base - w + bob, w, w);
-        if (f.hit > now) { ctx.globalCompositeOperation = "lighter"; ctx.drawImage(img, f.x - w / 2, base - w + bob, w, w); ctx.globalCompositeOperation = "source-over"; }
+        if (f.hit > now) { if (window.INK) { ctx.globalAlpha = 0.55; ctx.fillStyle = "#d9503f"; ctx.beginPath(); ctx.arc(f.x, base - w / 2 + bob, w * 0.45, 0, 7); ctx.fill(); ctx.globalAlpha = 1; ctx.drawImage(img, f.x - w / 2 + Math.sin(now / 20) * 1.5, base - w + bob, w, w); } else { ctx.globalCompositeOperation = "lighter"; ctx.drawImage(img, f.x - w / 2, base - w + bob, w, w); ctx.globalCompositeOperation = "source-over"; } }
         ctx.globalAlpha = 1;
         if (f.state === "alive") {
-          if (f.max > 6) { ctx.fillStyle = "#000"; ctx.fillRect(f.x - 21, base + 3, 42, 5); ctx.fillStyle = "#40304a"; ctx.fillRect(f.x - 20, base + 4, 40, 3); ctx.fillStyle = "#ff7a7a"; ctx.fillRect(f.x - 20, base + 4, Math.round(40 * f.hp / f.max), 3); }
-          else if (f.max > 1) for (let j = 0; j < f.max; j++) { ctx.fillStyle = "#000"; ctx.fillRect(f.x - f.max * 2 + j * 4 - 1, base + 3, 5, 4); ctx.fillStyle = j < f.hp ? "#ff7a7a" : "#40304a"; ctx.fillRect(f.x - f.max * 2 + j * 4, base + 4, 3, 2); }
-          if (i === B.cur && B.foes.length > 1) { const ay = Math.max(1, base - w - 6) + Math.sin(now / 200) * 1.5; ctx.fillStyle = "#000"; ctx.fillRect(f.x - 4, ay - 1, 8, 4); ctx.fillStyle = "#ffd75e"; ctx.fillRect(f.x - 3, ay, 6, 2); ctx.fillRect(f.x - 1, ay + 2, 2, 2); }
+          if (f.max > 6) { ctx.fillStyle = "#1d1b20"; ctx.fillRect(f.x - 21, base + 3, 42, 5); ctx.fillStyle = "#eadcbf"; ctx.fillRect(f.x - 20, base + 4, 40, 3); ctx.fillStyle = "#d9503f"; ctx.fillRect(f.x - 20, base + 4, Math.round(40 * f.hp / f.max), 3); }
+          else if (f.max > 1) for (let j = 0; j < f.max; j++) { ctx.fillStyle = "#1d1b20"; ctx.fillRect(f.x - f.max * 2 + j * 4 - 1, base + 3, 5, 4); ctx.fillStyle = j < f.hp ? "#d9503f" : "#eadcbf"; ctx.fillRect(f.x - f.max * 2 + j * 4, base + 4, 3, 2); }
+          if (i === B.cur && B.foes.length > 1) { const ay = Math.max(1, base - w - 6) + Math.sin(now / 200) * 1.5; ctx.beginPath(); ctx.moveTo(f.x - 3.5, ay - 1); ctx.lineTo(f.x + 3.5, ay - 1); ctx.lineTo(f.x, ay + 4); ctx.closePath(); ctx.fillStyle = "#f2c03c"; ctx.fill(); ctx.lineWidth = 0.6; ctx.strokeStyle = "#1d1b20"; ctx.stroke(); }
         }
       });
-      ctx.fillStyle = "#00000066"; ctx.beginPath(); ctx.ellipse(122, 60, 8, 2.5, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = "rgba(29,27,32,.35)"; ctx.beginPath(); ctx.ellipse(122, 60, 8, 2.5, 0, 0, 7); ctx.fill();
       const lunge = B.lunge > now ? -6 : 0, walk = B.lunge > now ? 1 : 0;
       ctx.drawImage(window.ART.charSprite("hero", "left", walk), 110 + lunge, 24 + (Math.floor(now / 500) % 2), 24, 36);
       for (let i = B.fx.length - 1; i >= 0; i--) {
@@ -1268,7 +1278,7 @@
         if (k >= 1) { B.fx.splice(i, 1); continue; }
         ctx.fillStyle = p.c;
         for (let j = 0; j < 12; j++) { const a = j / 12 * 6.28; ctx.fillRect(p.x + Math.cos(a) * k * 18, p.y + Math.sin(a) * k * 18, 2, 2); }
-        if (p.txt) { ctx.font = "bold 8px monospace"; ctx.fillStyle = p.c; ctx.fillText(p.txt, p.x - 6, p.y - 10 - k * 10); }
+        if (p.txt) { ctx.font = window.INK ? '9px "Caveat Brush", cursive' : "bold 8px monospace"; ctx.fillStyle = p.c; ctx.fillText(p.txt, p.x - 6, p.y - 10 - k * 10); }
       }
       battle.raf = requestAnimationFrame(draw);
     }
@@ -1602,9 +1612,10 @@
     bindBack(); bindSpeak($app);
     $app.querySelectorAll(".beast-img").forEach(c => {
       const img = sprImg(c.dataset.spr, c.dataset.tint || null);
-      c.width = 48; c.height = 48; const x = c.getContext("2d"); x.imageSmoothingEnabled = false;
-      if (c.closest(".unknown")) x.filter = "brightness(0)";
-      x.drawImage(img, 0, 0, 48, 48);
+      const q = window.INK ? 2 : 1;
+      c.width = 48 * q; c.height = 48 * q; const x = c.getContext("2d"); x.imageSmoothingEnabled = !!window.INK;
+      const put = () => { x.clearRect(0, 0, c.width, c.height); if (c.closest(".unknown")) { x.filter = "brightness(0)"; x.globalAlpha = window.INK ? 0.3 : 1; } x.drawImage(img, 0, 0, c.width, c.height); };
+      put(); if (img.inkReady) img.inkReady.then(put);
     });
   };
 
@@ -1630,9 +1641,11 @@
         </div></div>`;
       if (img) {
         const c = box.querySelector("#face"), tall = img.height > img.width;
-        c.width = tall ? 48 : 48; c.height = tall ? 72 : 48;
-        const x = c.getContext("2d"); x.imageSmoothingEnabled = false;
-        x.drawImage(img, 0, 0, c.width, c.height);
+        const q = window.INK ? 2 : 1;
+        c.width = 48 * q; c.height = (tall ? 72 : 48) * q;
+        const x = c.getContext("2d"); x.imageSmoothingEnabled = !!window.INK;
+        const put = () => { x.clearRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height); };
+        put(); if (img.inkReady) img.inkReady.then(put);
         if (tall) c.classList.add("tall");
       }
       bindSpeak(box);
