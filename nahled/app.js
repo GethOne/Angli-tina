@@ -320,7 +320,7 @@
     sheetMode = "idle";
     h(`<section class="screen fit play">
       <header id="hud" class="hud2">
-        <div class="hud-place"><b>${esc(m.name)}</b><small>${esc(m.sub || "")}</small></div>
+        <div class="hud-place"><b>${esc(m.name)}</b><small>${esc(m.sub || "")}${m.explore ? ` · <span id="mapPct">zmapováno ${(V().fogPct || {})[m.id] || 0} %</span>` : ""}</small></div>
         <div class="hud-lv"><span class="hud-lvl"></span><div class="bar"><i></i></div></div>
         ${quiet() ? `<button class="icon-btn" id="quietBtn" aria-label="Tichý režim je zapnutý, klepni pro vypnutí">🔇</button>` : ""}
         <button class="icon-btn" id="treeBtn" aria-label="Strom dovedností">🌳<i class="dot-new" id="treeDot" hidden></i></button>
@@ -351,6 +351,13 @@
       onObject: (o) => onObject(o),
       onMonster: (wid, attack) => { if (attack) { toast("⚔️ Příšera útočí!"); const st = $app.querySelector(".stage"); if (st) st.classList.add("ambush"); return setTimeout(() => startBattle(wid), 500); } startBattle(wid); },
       hunt: !!m.mission,
+      fog: {
+        load: (n) => { const f = (v.fog || {})[m.id]; if (!f || f.length !== n) return null; const a = new Uint8Array(n); for (let i = 0; i < n; i++) a[i] = f.charCodeAt(i) === 49 ? 1 : 0; return a; },
+        save: (a, pct) => {
+          v.fog = v.fog || {}; v.fogPct = v.fogPct || {}; v.fog[m.id] = Array.from(a).join(""); v.fogPct[m.id] = pct; save();
+          const el = document.getElementById("mapPct"); if (el) el.textContent = `zmapováno ${pct} %`;
+        }
+      },
       paused: () => !!battle || !document.getElementById("dialog") || !document.getElementById("dialog").hidden || sheetMode !== "idle",
       onStep: (x, y) => onStep(x, y)
     });

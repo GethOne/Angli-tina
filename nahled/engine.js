@@ -10,7 +10,8 @@
     const P = paint(map);
     const MW = P.w, MH = P.h;
     const ctx = canvas.getContext("2d");
-    const VIEW_W = Math.min(14, Math.max(12, MW)) * T;
+    // malé místnosti celé na šířku displeje, velké mapy přiblížené (9 dlaždic)
+    const VIEW_W = (MW <= 10 ? MW : 9) * T;
     let VW = VIEW_W, VH = 260, D = 1;
     function resize() {
       const r = canvas.parentElement.getBoundingClientRect();
@@ -35,9 +36,55 @@
     const freeTile = (x, y) => inside(x, y) && !P.blocked[y * MW + x] && !blockedObj(x, y);
     const walkable = (x, y) => freeTile(x, y) && !monAt(x, y);
 
-    const start = opts.start || map.start;
+    let start = opts.start || map.start;
+    if (!start || !freeTile(start[0], start[1])) start = map.start;
     const p = { x: start[0], y: start[1], fx: start[0], fy: start[1], dir: opts.dir || "up", path: [], target: null, step: 0 };
     let cam = { x: 0, y: 0 }, camInit = false, marker = null, raf = 0, alive = true;
+
+    // mlha: mapa se kreslí, jak jdeš (roguelike)
+    const fog = map.explore && opts.fog ? (opts.fog.load(MW * MH) || new Uint8Array(MW * MH)) : null;
+    let fogPat = null, walkTotal = 0;
+    if (fog) for (let i = 0; i < MW * MH; i++) if (!P.blocked[i]) walkTotal++;
+    function reveal() {
+      if (!fog) return;
+      const R = map.revealR || (MW > 16 ? 4 : 3), seen = new Map([[p.y * MW + p.x, 0]]), q = [[p.x, p.y]];
+      let changed = false;
+      const mark = (x, y) => { if (inside(x, y) && !fog[y * MW + x]) { fog[y * MW + x] = 1; changed = true; } };
+      while (q.length) {
+        const [cx, cy] = q.shift(), d = seen.get(cy * MW + cx);
+        for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) mark(cx + i, cy + j);
+        if (d >= R) continue;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nx = cx + dx, ny = cy + dy, k = ny * MW + nx;
+          if (!inside(nx, ny) || P.blocked[k] || seen.has(k)) continue;
+          seen.set(k, d + 1); q.push([nx, ny]);
+        }
+      }
+      if (changed) { let n = 0; for (let i = 0; i < MW * MH; i++) if (fog[i] && !P.blocked[i]) n++; opts.fog.save(fog, Math.round(100 * n / Math.max(1, walkTotal))); }
+    }
+    function drawFog(ox, oy) {
+      if (!fog) return;
+      if (!fogPat) {
+        const c = document.createElement("canvas"); c.width = c.height = 32; const g = c.getContext("2d");
+        g.fillStyle = "#2c2a31"; g.fillRect(0, 0, 32, 32); g.strokeStyle = "rgba(234,220,191,.08)"; g.lineWidth = 1;
+        for (let i = -32; i < 64; i += 6) { g.beginPath(); g.moveTo(i, 32); g.lineTo(i + 32, 0); g.stroke(); }
+        fogPat = ctx.createPattern(c, "repeat");
+      }
+      const x0 = Math.max(0, Math.floor(ox / T)), x1 = Math.min(MW, Math.ceil((ox + VW) / T) + 1), y0 = Math.max(0, Math.floor(oy / T)), y1 = Math.min(MH, Math.ceil((oy + VH) / T) + 1);
+      ctx.fillStyle = fogPat;
+      for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (!fog[y * MW + x]) ctx.fillRect(x * T - 0.3, y * T - 0.3, T + 0.6, T + 0.6);
+      // okraj: roztřesená tušová linka mezi známým a neznámým
+      ctx.strokeStyle = "rgba(29,27,32,.9)"; ctx.lineWidth = 0.8; ctx.setLineDash([2, 1.2]); ctx.beginPath();
+      for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+        if (fog[y * MW + x]) continue;
+        const X = x * T, Y = y * T;
+        if (inside(x, y - 1) && fog[(y - 1) * MW + x]) { ctx.moveTo(X, Y); ctx.lineTo(X + T, Y); }
+        if (inside(x, y + 1) && fog[(y + 1) * MW + x]) { ctx.moveTo(X, Y + T); ctx.lineTo(X + T, Y + T); }
+        if (inside(x - 1, y) && fog[y * MW + x - 1]) { ctx.moveTo(X, Y); ctx.lineTo(X, Y + T); }
+        if (inside(x + 1, y) && fog[y * MW + x + 1]) { ctx.moveTo(X + T, Y); ctx.lineTo(X + T, Y + T); }
+      }
+      ctx.stroke(); ctx.setLineDash([]);
+    }
 
     function syncMonsters() {
       const want = map.noMonsters ? [] : opts.monsters();
@@ -125,6 +172,7 @@
       let tx = Math.floor(sx / T), ty = Math.floor(sy / T);
       // klepnutí na hlavu postavy (16×24) počítej jako na postavu
       if (!objAt(tx, ty) && !monAt(tx, ty)) { const o2 = objAt(tx, ty + 1); if (o2 && o2.npc) ty += 1; }
+      if (fog && inside(tx, ty) && !fog[ty * MW + tx]) return;
       goTo(tx, ty);
     }
     canvas.addEventListener("pointerdown", tap);
@@ -150,6 +198,7 @@
       p.step += dt;
       if (d <= sp) {
         p.fx = p.x = nx; p.fy = p.y = ny; p.path.shift();
+        reveal();
         if (opts.onStep) opts.onStep(p.x, p.y);
         if (!p.path.length) arrive();
       } else { p.fx += dx / d * sp; p.fy += dy / d * sp; }
@@ -213,6 +262,7 @@
         } else drawObj(it.o, now);
       });
       ctx.drawImage(P.fg, 0, 0, MW * T, MH * T);
+      drawFog(ox, oy);
       ctx.setTransform(D, 0, 0, D, 0, 0);
       // tma v jeskyni
       if (map.dark) {
@@ -237,6 +287,7 @@
       const blink = Math.floor(now / 400) % 2;
       objs.forEach(o => {
         if (o.hidden || !(o.glint || (o.words || []).some(opts.isNew))) return;
+        if (fog && !fog[o.y * MW + o.x]) return;
         const sx = o.x * T + 12, sy = o.y * T + (o.npc ? -10 : -1) + (blink ? 0 : 1);
         star(sx + 1, sy + 1, blink ? 2.6 : 2);
       });
@@ -249,6 +300,7 @@
       let hx = null, hy = null, tall = false;
       if (hl && hl.obj) { const o = objs.find(x => x.id === hl.obj && !x.hidden); if (o) { hx = o.x + ((o.w || 1) - 1) / 2; hy = o.y; tall = !!o.npc; } }
       if (hl && hl.mon && mons[hl.mon]) { hx = mons[hl.mon].fx; hy = mons[hl.mon].fy; }
+      if (hx !== null && fog && !fog[Math.round(hy) * MW + Math.round(hx)]) hx = null;
       if (hx !== null && !p.path.length) {
         const ax = Math.round(hx * T), ay = Math.round(hy * T) - (tall ? 18 : 9) + Math.round(Math.sin(now / 200) * 2);
         ctx.beginPath(); ctx.moveTo(ax + 4.5, ay - 1); ctx.lineTo(ax + 11.5, ay - 1); ctx.lineTo(ax + 8, ay + 5); ctx.closePath();
@@ -293,6 +345,7 @@
       draw(now);
       raf = requestAnimationFrame(loop);
     }
+    reveal();
     syncMonsters();
     raf = requestAnimationFrame(loop);
     return {
