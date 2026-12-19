@@ -1,16 +1,5 @@
-/* Obsah: vrstvy duše (balíčky), slovíčka, texty s překladem, zajímavosti. */
+/* Obsah: slovíčka, texty s překladem a bestiář. */
 window.DATA = {
-  layers: [
-    { id: 1, name: "Hostinec", sub: "Persona · pocity a základy", desc: "Probouzíš se v hostinci v Útočišti. Masky skrývají pocity.", ready: true },
-    { id: 2, name: "Radnice", sub: "Průvodkyně · slova ze sezení", desc: "Sem chodí lidé, když je jim těžko. Visí tu vývěska s úkoly.", ready: true },
-    { id: 3, name: "Starý dům v lese", sub: "Dětství, rodičovství, vývoj", desc: "V domě je zima. V noci tam pláče dítě. Minulý čas.", ready: false },
-    { id: 4, name: "Hluboký důl", sub: "Trauma", desc: "Horníci ztuhli strachy. Citlivá slova o bezpečí a hojení.", ready: false },
-    { id: 5, name: "Tábor u řeky", sub: "Slang Teen talk", desc: "Mladí s dospělými nemluví. Mluví po svém.", ready: false },
-    { id: 6, name: "Věž ozvěn", sub: "Psychodynamika, biosyntéza, daseinsanalýza", desc: "Staré knihy, které můžou drakovi pomoct.", ready: false },
-    { id: 7, name: "Ledový vrch", sub: "Self · drak Mráz", desc: "Drakovo doupě. Tady duše mluví jen anglicky.", ready: false }
-  ],
-
-
   words: [
     // Vrstva 1: Povrch
     { id: "feel", layer: 1, en: "to feel", cs: "cítit (se)", ex: "I feel sad today.", exCs: "Dnes se cítím smutně." },
@@ -150,19 +139,10 @@ window.DATA = {
       ],
       glossary: { fifteen: "patnáct", comes: "přichází", mother: "matka, máma", looks: "dívá se", phone: "telefon", waits: "čeká", after: "po", minutes: "minuty", honestly: "upřímně", school: "škola", stressful: "stresující" }
     }
-  ],
-
-  facts: [
-    "Řecké slovo psyché znamená duše i dech. Odtud anglické psychology.",
-    "Anglické trauma pochází z řeckého slova pro ránu.",
-    "Pojem attachment (vazba) zavedl britský psychiatr John Bowlby.",
-    "Daseinsanalýzu rozvinul ve Švýcarsku psychiatr Medard Boss, inspirovaný filozofem Heideggerem.",
-    "Freud psal německy. Anglické ego a id jsou latinské překlady jeho Ich a Es.",
-    "Empathy se do angličtiny dostalo až na začátku 20. století jako překlad německého Einfühlung."
   ]
 };
 
-/* Bestiář duše. Typy příšer jsou inspirované SRD 5.1 (Wizards of the Coast, CC BY 4.0);
+/* Bestiář. Typy příšer jsou inspirované SRD 5.1 (Wizards of the Coast, CC BY 4.0);
    texty jsou vlastní. Místo hodů kostkou rozhoduje angličtina. */
 window.DATA.bestiary = [
   { id: "rat", en: "Giant Rat", cs: "Obří krysa", fem: true, spr: "rat", ep: 1, hp: 1, dmg: 1, tf: 1, weight: 3,
@@ -229,14 +209,4 @@ window.DATA.bestiary = [
     loreCs: "Náčelník goblinních zlodějů. Krade příběhy a knihy.",
     tip: "Finální zkouška epizody 2.",
     taunts: [["Your words are mine!", "Tvoje slova jsou moje!"]] }
-];
-
-/* Vývěska v radnici: hlavní příběh (vlastní příběh, struktura inspirovaná úkoly z vývěsky v klasických dobrodružstvích). */
-window.DATA.notices = [
-  { id: "n1", tier: 1, layer: 2, title: "Help in the Town Hall", en: "The Guide needs a helper. Learn the words of the Town Hall and answer her questions.", cs: "Průvodkyně potřebuje pomocníka. Nauč se slova radnice a odpověz na její otázky.", reward: "+30 XP, 🍵" },
-  { id: "n2", tier: 1, layer: 3, title: "The Old House", en: "Wanted: a brave helper. The old house in the forest is cold. At night, a child cries there.", cs: "Hledáme statečného pomocníka. Ve starém domě v lese je zima. V noci tam pláče dítě.", reward: "+50 XP" },
-  { id: "n3", tier: 1, layer: 5, title: "The River Camp", en: "The young people at the river camp do not talk to adults. Can you listen to them?", cs: "Mladí v táboře u řeky nemluví s dospělými. Dokážeš je vyslechnout?", reward: "+50 XP" },
-  { id: "n4", tier: 2, layer: 4, title: "The Deep Mine", en: "The miners are frozen with fear. Nobody goes into the mine now. Please help them.", cs: "Horníci ztuhli strachy. Do dolu teď nikdo nechodí. Prosím, pomoz jim.", reward: "+80 XP" },
-  { id: "n5", tier: 2, layer: 6, title: "The Tower of Echoes", en: "Old books in the tower can help us with the dragon. Find them and read them.", cs: "Staré knihy ve věži nám můžou s drakem pomoct. Najdi je a přečti.", reward: "+80 XP" },
-  { id: "n6", tier: 3, layer: 7, title: "The Dragon", en: "Frost, the white dragon, lives on the Frozen Peak. Who can go there and talk to it?", cs: "Mráz, bílý drak, žije na Ledovém vrchu. Kdo tam dokáže dojít a promluvit si s ním?", reward: "Konec příběhu" }
 ];
