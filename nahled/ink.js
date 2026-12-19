@@ -156,12 +156,6 @@
       g.scale(flip, 1);
       g.rotate(tilt);
       g.drawImage(img, -w / 2, -(h - 6), w, h);
-      if (dir === "up") {
-        // Pohled zezadu: ztmaví obličejovou část do čisté linorytové siluety
-        g.globalCompositeOperation = "source-atop";
-        g.fillStyle = "rgba(20, 18, 22, 0.86)";
-        g.fillRect(-w / 2, -(h - 6), w, h);
-      }
       g.restore();
     }));
   }
@@ -362,7 +356,7 @@
     Object.keys(fills).forEach(c => { g += `<path d="${fills[c].join("")}" fill="${c}"/>`; });
     // Ručně linkovaný čtverečkovaný papír přes celou mapu + jemná zrna papíru
     {
-      const step = S / 2, Wpx = w * S, Hpx = h * S, gridSegs = [];
+      const step = S, Wpx = w * S, Hpx = h * S, gridSegs = []; // jeden čtverec = jedno políčko, na které jde postava
       for (let gx = step; gx < Wpx; gx += step) {
         let cx = gx + rr(-0.9, 0.9);
         for (let gy = 0; gy < Hpx; gy += S * 2) {
@@ -568,9 +562,30 @@
   // ---------- Napojení na hru ----------
   if (window.ART) { window.ART.charSprite = charSprite; window.ART.paintMap = paintMap; }
   if (window.MAPS) Object.values(window.MAPS).forEach(m => { m.bg = PAPER; m.dark = false; });
-  window.INK = { K, DRAWS, flame, colors: { INK, PAPER, PAPER2, PAPER3, RED, GOLD, TEAL, NIGHT, GREEN, DKGREEN, BLUE, WATER, ORANGE, PURPLE, WOOD, STONE, ROCK },
+  window.INK = { K, DRAWS, flame, paperOver, colors: { INK, PAPER, PAPER2, PAPER3, RED, GOLD, TEAL, NIGHT, GREEN, DKGREEN, BLUE, WATER, ORANGE, PURPLE, WOOD, STONE, ROCK },
     ready: () => Promise.all(pending.slice()) };
+  // ---------- Papír: zrno, vlákna a skvrny (násobí se přes mapu, souboj i panely) ----------
+  const PAPER_TEX = (() => {
+    const N = 256, c = document.createElement("canvas"); c.width = c.height = N;
+    const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, N, N);
+    let sd = 4242; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    const wrap = (fn) => { for (const dx of [-N, 0, N]) for (const dy of [-N, 0, N]) { g.save(); g.translate(dx, dy); fn(); g.restore(); } };
+    for (let i = 0; i < 14; i++) { const x = rnd() * N, y = rnd() * N, r = 25 + rnd() * 60, a = 0.03 + rnd() * 0.05; wrap(() => { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(150,120,80,${a})`); gr.addColorStop(1, "rgba(150,120,80,0)"); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }); }
+    for (let i = 0; i < 2600; i++) { const x = rnd() * N, y = rnd() * N; g.fillStyle = `rgba(110,90,60,${0.04 + rnd() * 0.12})`; g.fillRect(x, y, rnd() < 0.85 ? 1 : 1.6, 1); }
+    g.lineCap = "round";
+    for (let i = 0; i < 120; i++) { const x = rnd() * N, y = rnd() * N, l = 5 + rnd() * 16, a = rnd() * 6.28, bend = (rnd() - 0.5) * 6, al = 0.06 + rnd() * 0.1; wrap(() => { g.strokeStyle = `rgba(105,85,55,${al})`; g.lineWidth = 0.6 + rnd() * 0.5; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * l / 2 - Math.sin(a) * bend, y + Math.sin(a) * l / 2 + Math.cos(a) * bend, x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }); }
+    return c;
+  })();
+  const patCache = new WeakMap();
+  // přes plochu v souřadnicích herního světa (posouvá se s mapou); scale = kolik pixelů textury na herní pixel
+  function paperOver(ctx, x, y, w, h, alpha = 1, scale = 0.25) {
+    let p = patCache.get(ctx); if (!p) { p = ctx.createPattern(PAPER_TEX, "repeat"); patCache.set(ctx, p); }
+    if (p.setTransform && window.DOMMatrix) p.setTransform(new DOMMatrix().scaleSelf(scale, scale));
+    ctx.save(); ctx.globalCompositeOperation = "multiply"; ctx.globalAlpha = alpha; ctx.fillStyle = p; ctx.fillRect(x, y, w, h); ctx.restore();
+  }
+  try { document.documentElement.style.setProperty("--paper-tex", `url(${PAPER_TEX.toDataURL("image/png")})`); } catch (e) {}
+
   // přednačíst postavy a příšery, ať jsou hned po startu
-  Object.keys(CHAR_FILE).forEach(l => ["down", "up", "left", "right"].forEach(d => charSprite(l, d, 0)));
+  Object.keys(CHAR_FILE).forEach(l => ["down", "up", "left", "right"].forEach(d => [0, 1, 3].forEach(fr => charSprite(l, d, fr))));
   Object.keys(MON_FILE).forEach(m => objCanvas(m));
 })();

@@ -322,3 +322,13 @@ b, strong { font-weight: 700; }
 .flip-hint { font-size: .9rem; color: #d8ccb4; }
 .animal-sheet-art { width: 72px; height: 72px; object-fit: contain; float: left; margin: 0 10px 4px 0; border: 2px solid var(--ink); border-radius: var(--raw-r); background: var(--paper); padding: 4px; }
 
+
+/* Papírové zrno a vlákna ve všech panelech (textura se generuje v ink.js do --paper-tex) */
+.panel, .obj-panel, .hud, .card, .shadow-card, .list-item, .dlg, .quest, .stats-row > div, .skill, .beast,
+.journey li, .layer, .week, .note, .fact, .pop, .explore, .qline, .taunt, .b-result, .bag-item, .quest-card,
+.sheet, .qcard, .b-note, .ep, .mm-card, .badge-big, #toast, .hero, .notice, .tile, .tok, .obj-word, .ghost, .icon-btn, .primary {
+  background-image: var(--paper-tex, none), var(--grid-bg);
+  background-size: 256px 256px, 20px 20px;
+  background-blend-mode: multiply, normal;
+}
+.tile, .tok, .obj-word, .ghost, .icon-btn, .primary, .notice, .quest, .taunt { background-image: var(--paper-tex, none); background-size: 256px 256px; background-blend-mode: multiply; }

@@ -52,9 +52,10 @@
     const fog = map.explore && opts.fog ? (opts.fog.load(MW * MH) || new Uint8Array(MW * MH)) : null;
     let fogPat = null, walkTotal = 0;
     if (fog) for (let i = 0; i < MW * MH; i++) if (!P.blocked[i]) walkTotal++;
-    function reveal() {
+    function reveal(sx, sy) {
       if (!fog) return;
-      const R = map.revealR || (MW > 16 ? 4 : 3), seen = new Map([[p.y * MW + p.x, 0]]), q = [[p.x, p.y]];
+      if (sx == null) { sx = p.x; sy = p.y; }
+      const R = map.revealR || (MW > 16 ? 4 : 3), seen = new Map([[sy * MW + sx, 0]]), q = [[sx, sy]];
       let changed = false;
       const mark = (x, y) => { if (inside(x, y) && !fog[y * MW + x]) { fog[y * MW + x] = 1; changed = true; } };
       while (q.length) {
@@ -239,6 +240,7 @@
     function update(dt) {
       if (!p.path.length) return;
       const [nx, ny] = p.path[0];
+      if (p.revealFor !== ny * MW + nx) { p.revealFor = ny * MW + nx; reveal(nx, ny); }
       if (!walkable(nx, ny) && !(nx === p.x && ny === p.y)) { p.path = []; return; }
       const sp = dt * 5.5, dx = nx - p.fx, dy = ny - p.fy, d = Math.hypot(dx, dy);
       if (Math.abs(dx) > Math.abs(dy)) p.dir = dx > 0 ? "right" : "left"; else if (dy) p.dir = dy > 0 ? "down" : "up";
@@ -287,7 +289,7 @@
       // předměty pod postavami
       objs.forEach(o => { if (!o.hidden && o.under) drawObj(o, now); });
       (map.exits || []).forEach(e => drawExit(e, now));
-      if (marker) { ctx.strokeStyle = "#d9503f"; ctx.lineWidth = 0.7; ctx.setLineDash([1.6, 1.2]); ctx.beginPath(); ctx.ellipse(marker[0] * T + 8, marker[1] * T + 11, 6, 3, 0, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+      if (marker) { ctx.fillStyle = "rgba(217,80,63,.14)"; ctx.fillRect(marker[0] * T + 0.6, marker[1] * T + 0.6, T - 1.2, T - 1.2); ctx.strokeStyle = "#d9503f"; ctx.lineWidth = 0.8; ctx.setLineDash([1.8, 1.1]); ctx.strokeRect(marker[0] * T + 0.6, marker[1] * T + 0.6, T - 1.2, T - 1.2); ctx.setLineDash([]); }
       // seřazené podle y
       const list = objs.filter(o => !o.hidden && !o.under).map(o => ({ y: (o.roam ? o.fy : o.y) + (o.h || 1) - 1, o }))
         .concat(Object.keys(mons).map(id => ({ y: mons[id].fy, m: id })))
@@ -310,6 +312,7 @@
       });
       ctx.drawImage(P.fg, 0, 0, MW * T, MH * T);
       drawFog(ox, oy);
+      if (window.INK && window.INK.paperOver) window.INK.paperOver(ctx, ox - 2, oy - 2, VW + 4, VH + 4, 0.9);
       ctx.setTransform(D, 0, 0, D, 0, 0);
       // tma v jeskyni
       if (map.dark) {
@@ -390,6 +393,7 @@
       if (o.spr) {
         if (o.block !== false && !o.under && !o.wall) { ctx.fillStyle = "rgba(29,27,32,.22)"; ctx.beginPath(); ctx.ellipse(X + 8 * (o.w || 1), Y + 16 * (o.h || 1) - 2, 7 * (o.w || 1), 2.5, 0, 0, 7); ctx.fill(); }
         if (o.dim) ctx.globalAlpha = 0.45;
+        if (o.boss || (o.run && o.run.type === "boss")) { const bw = 40; ctx.drawImage(spr16(o.spr), X + 8 - bw / 2, Y + 16 - bw, bw, bw); ctx.globalAlpha = 1; return; }
         ctx.drawImage(spr16(o.spr), X, Y, 16 * (o.w || 1), 16 * (o.h || 1));
         ctx.globalAlpha = 1;
       }
