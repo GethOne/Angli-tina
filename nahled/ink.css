@@ -1,0 +1,146 @@
+/* v4 „Tuš a papír“: barevný vzhled podle karty hrdiny. Tmavý stůl, pergamenové panely s tušovým obrysem
+   a stínem, ploché barvy (červená, zlatá, zelená, modrá), ručně psané písmo Patrick Hand a Caveat Brush (OFL). */
+@font-face { font-family: "Patrick Hand"; font-display: swap; src: url(fonts/PatrickHand-latin.woff2) format("woff2"); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family: "Patrick Hand"; font-display: swap; src: url(fonts/PatrickHand-latin-ext.woff2) format("woff2"); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+@font-face { font-family: "Caveat Brush"; font-display: swap; src: url(fonts/CaveatBrush-latin.woff2) format("woff2"); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family: "Caveat Brush"; font-display: swap; src: url(fonts/CaveatBrush-latin-ext.woff2) format("woff2"); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+
+:root {
+  --ink: #1d1b20; --desk: #2c2a31; --parch: #eadcbf; --parch2: #dccaa6; --paper: #f6efe0;
+  --red: #d9503f; --orange: #e58a3a; --green: #6f9a4e; --blue: #5f86b8; --purple: #8b6bb3;
+  --bg: #2c2a31; --bg2: #3a3740; --card: var(--parch); --line: #1d1b20;
+  --text: #f3ead6; --soft: #c9bda5; --gold: #f2c03c; --good: #8fbf6a; --bad: #f08a7a;
+  --r: 6px; --win: var(--parch); --win-edge: 3px 4px 0 #17151a; --inset: var(--parch2);
+}
+html, body { background: var(--desk); }
+body { font-family: "Patrick Hand", system-ui, sans-serif; font-size: 20px; line-height: 1.4; text-shadow: none; background: var(--desk); color: var(--text); }
+button, input, select, textarea { font-family: inherit; text-shadow: none; }
+h1, h2 { font-family: "Caveat Brush", "Patrick Hand", cursive; font-weight: 400; color: var(--gold); text-shadow: none; letter-spacing: .01em; }
+h3 { font-family: "Caveat Brush", "Patrick Hand", cursive; font-weight: 400; }
+.kicker { font-family: "Caveat Brush", cursive; letter-spacing: .02em; color: var(--gold); font-size: .95rem; }
+b, strong { font-weight: 700; }
+
+/* Pergamenové panely (uvnitř tmavý text) */
+.panel, .obj-panel, .hud, .card, .shadow-card, .list-item, .dlg, .quest, .stats-row > div, .skill, .beast,
+.journey li, .layer, .week, .note, .fact, .pop, .explore, .qline, .taunt, .b-result, .bag-item, .quest-card,
+.sheet, .qcard, .b-note, .ep, .mm-card, .badge-big, #toast, .hero {
+  --text: #1d1b20; --soft: #6e5d48; --gold: #a8521f; --line: #1d1b20; --inset: #dccaa6; --good: #3f6b3a; --bad: #b8392b;
+  background: var(--parch); color: #1d1b20; border: 2px solid var(--ink); border-radius: 6px; box-shadow: 3px 4px 0 #17151a;
+}
+.shadow-card, .layer { background: var(--parch); }
+.quest { background: #f2c03c; }
+.quest .q-text, .q2 .q-text { color: inherit; }
+.taunt { background: var(--parch2); border-left: 6px solid var(--purple); font-style: italic; }
+.list-item::before { color: var(--red); opacity: .6; }
+.list-item b, .word, .big-cs, .qcard .big-cs, .dlg-narr, .ep-gram, .note { color: inherit; }
+.meaning { color: #a8521f; }
+.lock { color: #a8521f; }
+.hero { background: var(--parch); }
+
+/* Lišty nahoře: tmavý pruh s barevným nadpisem */
+.hud2, .battle .b-top { background: var(--desk); border-bottom: 2px solid #17151a; box-shadow: none; color: var(--text); --soft: #c9bda5; }
+.hud-place b { font-family: "Caveat Brush", cursive; font-weight: 400; font-size: 1.15rem; color: var(--gold); }
+.battle .b-top b { font-family: "Caveat Brush", cursive; font-weight: 400; font-size: 1.1rem; color: var(--gold); }
+.battle.boss .b-top b { color: #ff8a73; }
+
+/* Tlačítka */
+.primary { background: var(--red); color: #fff8ea; border: 2px solid var(--ink); border-radius: 6px; box-shadow: 2px 3px 0 #17151a; font-weight: 400; text-shadow: none; font-size: 1.05em; }
+.primary:active { transform: translate(2px, 3px); box-shadow: 0 0 0 #17151a; }
+.primary.danger, button.danger { background: #8a2f26; color: #fff8ea; border-color: var(--ink); }
+.ghost, .icon-btn, .seg { background: var(--parch2); color: var(--ink); border: 2px solid var(--ink); border-radius: 6px; box-shadow: 2px 2px 0 #17151a; }
+.ghost:active, .icon-btn:active { transform: translate(1px, 2px); box-shadow: 0 0 0 #17151a; }
+.seg button { color: var(--ink); }
+.seg button.on { background: var(--gold); color: var(--ink); }
+.back { color: var(--gold); }
+.quiet-btn { background: var(--blue); color: #fff8ea; border: 2px solid var(--ink); }
+.easy-tag { color: #6e5d48; border-color: #6e5d48; }
+
+/* Lišty a ukazatele */
+.bar { background: var(--parch2); border: 2px solid var(--ink); border-radius: 3px; }
+.bar i { background: var(--gold); border-right: 2px solid var(--ink); }
+.tbar { background: var(--parch2); border: 2px solid var(--ink); border-radius: 3px; }
+.tbar i { background: var(--blue); }
+.tbar i.low { background: var(--red); }
+.hud-xp { color: var(--gold); }
+
+/* Mapa a boj */
+.stage { background: var(--desk); }
+.stage > canvas, .battle .b-scene canvas, .beast-img, .hud-avatar, .dlg-face { image-rendering: auto; }
+.room-wrap, .b-scene { background: var(--desk); border: 2px solid var(--ink); border-radius: 6px; box-shadow: 3px 4px 0 #17151a; padding: 0; }
+.battle.boss .b-scene { border-color: var(--ink); box-shadow: 3px 4px 0 #6a1e16; }
+.stage .dialog, .dialog { background: linear-gradient(transparent, rgba(23, 21, 26, .75) 30%); }
+.stage .dlg { box-shadow: 3px 4px 0 #17151a; }
+.dlg-face { background: var(--paper); border: 2px solid var(--ink); border-radius: 4px; }
+.dlg-en { font-size: 1.15rem; }
+.taunt-line { color: var(--soft); }
+.stage.ambush { animation: ambush .7s ease-out 2; }
+@keyframes ambush { 0%, 100% { box-shadow: inset 0 0 0 0 rgba(217,80,63,0); } 40% { box-shadow: inset 0 0 0 6px rgba(217,80,63,.9); } }
+
+/* Obsah panelů */
+.obj-word, .sheet .mini-card, .node, .exam-row, .journey li span { background: var(--paper); border: 2px solid var(--ink); color: var(--ink); }
+.obj-word.new { border-color: var(--red); box-shadow: inset 0 0 0 2px var(--gold); }
+.node.ok { border-color: var(--green); box-shadow: inset 0 0 0 2px var(--green); }
+.ep.cur { border-color: var(--ink); box-shadow: 3px 4px 0 #17151a, inset 0 0 0 3px var(--gold); }
+.ep.got { box-shadow: 3px 4px 0 #17151a, inset 0 0 0 3px var(--green); }
+.ep-badge { background: var(--paper); border: 2px solid var(--ink); }
+.exam-box { border-color: var(--ink); }
+.exam-box.ready { border-color: var(--red); }
+.exam-row.total { border: 2px solid var(--ink); }
+.badge-big { border-color: var(--ink); }
+.feedback { border: 2px solid var(--ink); border-radius: 6px; box-shadow: 2px 3px 0 #17151a; color: var(--ink); --soft: #4a3e30; }
+.feedback.ok { background: #b9d394; }
+.feedback.no { background: #f2b0a4; }
+.ans input, input[type=time], input[type=text], textarea, select { background: var(--paper); color: var(--ink); border: 2px solid var(--ink); border-radius: 6px; }
+.ans input:focus { border-color: var(--ink); box-shadow: 0 0 0 3px var(--gold); outline: none; }
+.slots { border: 2px dashed var(--ink); background: rgba(246, 239, 224, .5); }
+.tile, .tok { background: var(--paper); color: var(--ink); border: 2px solid var(--ink); border-radius: 6px; box-shadow: 2px 2px 0 #17151a; font-weight: 400; }
+.tile.placed { background: var(--gold); color: var(--ink); }
+.tok.marked { background: #f2b0a4; border-color: var(--red); }
+.stats-row b { color: #a8521f; }
+.journey li.here { box-shadow: 3px 4px 0 #17151a, inset 0 0 0 3px var(--gold); }
+.journey li.past span { background: var(--green); color: var(--paper); }
+.journey li.here span { background: var(--gold); color: var(--ink); }
+.w { border-bottom-color: rgba(29, 27, 32, .4); }
+.tabbar { background: rgba(44, 42, 49, .95); }
+
+/* Kniha kouzel a hádanky */
+.mm-wrap { background: var(--parch); border: 2px solid var(--ink); border-radius: 6px; box-shadow: 3px 4px 0 #17151a; }
+.mm-card { border: 2px solid var(--ink); box-shadow: 3px 4px 0 #17151a, inset 6px 0 0 var(--c, var(--blue)); padding-left: 16px; }
+.mm-card > b { color: var(--ink); }
+.mm-card.hl { box-shadow: 3px 4px 0 #17151a, inset 6px 0 0 var(--c, var(--blue)), 0 0 0 3px var(--gold); }
+.mm-ex { border-top-color: rgba(29, 27, 32, .2); }
+.mm-note { color: var(--gold); }
+.ws-c, .lk-k, .cw-clue, .choice, .ch-w, .dg-line, .dt-fact, .ws-w { background: var(--paper); color: var(--ink); border: 2px solid var(--ink); font-family: "Patrick Hand", sans-serif; }
+.ws-c { font: 400 1.2rem "Patrick Hand", sans-serif; }
+.ws-c.sel, .cw-c.sel, .choice.sel, .cw-clue.on { background: var(--gold); border-color: var(--ink); }
+.ws-c.found, .ws-w.ok { background: var(--fc, #8fbf6a); color: var(--ink); border-color: var(--ink); }
+.ws-c.bad, .choice.bad, .lk-k.bad { background: #f2b0a4; color: var(--ink); }
+.choice.ok, .lk-k.ok, .cw-c.ok, .card-p.ok { background: #8fbf6a; color: var(--ink); border-color: var(--ink); }
+.cw-c { background: var(--paper); border: 2px solid var(--ink); font: 400 1.1rem "Patrick Hand", sans-serif; }
+.card-p { background: repeating-linear-gradient(45deg, var(--red) 0 6px, #c4463a 6px 12px); border: 2px solid var(--ink); box-shadow: 2px 3px 0 #17151a; color: var(--ink); }
+.card-p.up { background: var(--paper); }
+.tt-slots i, .lk-word i { font: 400 1.3rem "Patrick Hand", sans-serif; border-bottom-color: var(--gold); }
+.tt-well, .hn-field { background: var(--desk); border: 2px solid var(--ink); box-shadow: 3px 4px 0 #17151a; }
+.tt-t { font: 400 1.3rem "Patrick Hand", sans-serif; background: var(--parch); color: var(--ink); border: 2px solid var(--ink); box-shadow: inset 0 -4px 0 var(--parch2); }
+.tt-t.hint { background: var(--gold); }
+.tt-row { font: 400 1.15rem "Patrick Hand", sans-serif; background: #55505c; color: var(--parch); border-top: 2px solid var(--ink); }
+.tt-bar .on { background: var(--gold); }
+.kt-time, .big-l { font-family: "Caveat Brush", cursive; color: var(--gold); }
+.br-s, .di-page { background: var(--paper); color: var(--ink); border: 2px solid var(--ink); }
+.di-l small { font-family: "Patrick Hand", sans-serif; }
+.tr-w { background: var(--orange); border: 2px solid var(--ink); }
+.tf-card { background: var(--paper); border: 2px solid var(--ink); box-shadow: 3px 4px 0 #17151a; }
+.two .good { background: var(--green); color: var(--paper); border: 2px solid var(--ink); }
+.two .bad { background: var(--red); color: var(--paper); border: 2px solid var(--ink); }
+.hn-w { background: var(--paper); border: 2px solid var(--ink); color: var(--ink); }
+.hn-w.pop { background: #8fbf6a; }
+.hn-w.bad { background: var(--red); color: var(--paper); }
+
+/* Vývěska už je papírová, jen sjednotit obrys */
+.notice { border: 2px solid var(--ink); box-shadow: 3px 4px 0 #17151a; background: var(--paper); }
+.notice::before { background: var(--red); border-color: var(--ink); }
+.notice h3 { color: #8a2f26; font-size: 1.3rem; }
+
+/* Delší české významy se zalomí, nepřetečou */
+.qcard .word { font-size: 1.35rem; overflow-wrap: anywhere; }
+.qcard .sentence { overflow-wrap: anywhere; }

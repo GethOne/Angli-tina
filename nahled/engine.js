@@ -11,12 +11,13 @@
     const MW = P.w, MH = P.h;
     const ctx = canvas.getContext("2d");
     const VIEW_W = Math.min(14, Math.max(12, MW)) * T;
-    let VW = VIEW_W, VH = 260;
+    let VW = VIEW_W, VH = 260, D = 1;
     function resize() {
       const r = canvas.parentElement.getBoundingClientRect();
       if (!r.width || !r.height) return;
       VW = VIEW_W; VH = Math.max(120, Math.round(VIEW_W * r.height / r.width));
-      canvas.width = VW; canvas.height = VH; ctx.imageSmoothingEnabled = false;
+      D = Math.max(1, Math.min(4, Math.round(r.width * (window.devicePixelRatio || 1) / VIEW_W)));
+      canvas.width = VW * D; canvas.height = VH * D; ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
     }
     resize();
     const ro = window.ResizeObserver ? new ResizeObserver(resize) : null;
@@ -160,6 +161,10 @@
       const c = document.createElement("canvas"); window.drawSprite(c, name, 1); return (sprCache[name] = c);
     }
     function glow(g, x, y, rgb, r, a) { const gr = g.createRadialGradient(x, y, 1, x, y, r); gr.addColorStop(0, `rgba(${rgb},${a})`); gr.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
+    function star(x, y, r) {
+      ctx.beginPath(); for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 - Math.PI / 2, q = i % 2 ? r * 0.38 : r; ctx.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } ctx.closePath();
+      ctx.fillStyle = "#f2c03c"; ctx.fill(); ctx.lineWidth = 0.45; ctx.strokeStyle = "#1d1b20"; ctx.lineJoin = "round"; ctx.stroke();
+    }
     const flakes = map.snow ? Array.from({ length: 50 }, () => [Math.random() * 400, Math.random() * 400, 0.3 + Math.random() * 0.7]) : null;
     let dark = null;
 
@@ -170,23 +175,23 @@
       const ty = Math.max(0, Math.min(MH * T - vis, p.fy * T - vis / 2 + 4));
       const cx = MW * T < VW ? -(VW - MW * T) / 2 : tx, cy = MH * T < vis ? -(vis - MH * T) / 2 : ty;
       if (!camInit) { cam.x = cx; cam.y = cy; camInit = true; } else { cam.x += (cx - cam.x) * 0.2; cam.y += (cy - cam.y) * 0.2; }
-      const ox = Math.round(cam.x), oy = Math.round(cam.y);
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      const ox = Math.round(cam.x * D) / D, oy = Math.round(cam.y * D) / D;
+      ctx.setTransform(D, 0, 0, D, 0, 0);
       ctx.fillStyle = map.bg || "#07060c"; ctx.fillRect(0, 0, VW, VH);
-      ctx.setTransform(1, 0, 0, 1, -ox, -oy);
-      ctx.drawImage(P.ground, 0, 0);
+      ctx.setTransform(D, 0, 0, D, -ox * D, -oy * D);
+      ctx.drawImage(P.ground, 0, 0, MW * T, MH * T);
       // třpyt vody
       if (map.water) {
-        ctx.fillStyle = "#a8ccff";
+        ctx.fillStyle = "#f3ead6";
         const x0 = Math.max(0, Math.floor(ox / T)), x1 = Math.min(MW, Math.ceil((ox + VW) / T)), y0 = Math.max(0, Math.floor(oy / T)), y1 = Math.min(MH, Math.ceil((oy + VH) / T));
         for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (map.tiles[y][x] === "w") {
-          const k = Math.floor(now / 160 + x * 3 + y * 5) % 16; ctx.fillRect(x * T + k, y * T + 5 + ((x + y) % 2) * 5, 3, 1);
+          const k = Math.floor(now / 160 + x * 3 + y * 5) % 16; ctx.fillRect(x * T + k, y * T + 5 + ((x + y) % 2) * 5, 3, 0.5);
         }
       }
       // předměty pod postavami
       objs.forEach(o => { if (!o.hidden && o.under) drawObj(o, now); });
       (map.exits || []).forEach(e => drawExit(e, now));
-      if (marker) { ctx.strokeStyle = "#ffd75e"; ctx.lineWidth = 1; ctx.strokeRect(marker[0] * T + 1.5, marker[1] * T + 1.5, T - 3, T - 3); }
+      if (marker) { ctx.strokeStyle = "#d9503f"; ctx.lineWidth = 0.7; ctx.setLineDash([1.6, 1.2]); ctx.beginPath(); ctx.ellipse(marker[0] * T + 8, marker[1] * T + 11, 6, 3, 0, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
       // seřazené podle y
       const list = objs.filter(o => !o.hidden && !o.under).map(o => ({ y: o.y + (o.h || 1) - 1, o }))
         .concat(Object.keys(mons).map(id => ({ y: mons[id].fy, m: id })))
@@ -196,24 +201,24 @@
           const moving = p.path.length > 0, fr = moving ? 1 + (Math.floor(now / 150) % 2) * 2 : 0;
           const frame = p.dir === "left" || p.dir === "right" ? (moving ? Math.floor(now / 150) % 2 : 0) : fr;
           const px = Math.round(p.fx * T), py = Math.round(p.fy * T);
-          ctx.fillStyle = "#00000055"; ctx.beginPath(); ctx.ellipse(px + 8, py + 14, 5, 2, 0, 0, 7); ctx.fill();
-          ctx.drawImage(window.ART.charSprite(opts.hero || "hero", p.dir, frame), px, py - 9);
+          ctx.fillStyle = "rgba(29,27,32,.28)"; ctx.beginPath(); ctx.ellipse(px + 8, py + 14, 5, 2, 0, 0, 7); ctx.fill();
+          ctx.drawImage(window.ART.charSprite(opts.hero || "hero", p.dir, frame), px - 1, py - 12, 18, 27);
         } else if (it.m) {
           const m = mons[it.m], born = Math.min(1, (now - m.born) / 500);
           const name = m.spr;
           ctx.globalAlpha = born;
-          ctx.fillStyle = "#00000055"; ctx.beginPath(); ctx.ellipse(m.fx * T + 8, m.fy * T + 14, 6, 2, 0, 0, 7); ctx.fill();
-          ctx.drawImage(spr16(name), Math.round(m.fx * T), Math.round(m.fy * T) - 2 + Math.round(Math.sin(now / 250 + m.x) * 1));
+          ctx.fillStyle = "rgba(29,27,32,.28)"; ctx.beginPath(); ctx.ellipse(m.fx * T + 8, m.fy * T + 14, 6, 2, 0, 0, 7); ctx.fill();
+          ctx.drawImage(spr16(name), m.fx * T, m.fy * T - 2 + Math.sin(now / 250 + m.x) * 1, 16, 16);
           ctx.globalAlpha = 1;
         } else drawObj(it.o, now);
       });
-      ctx.drawImage(P.fg, 0, 0);
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.drawImage(P.fg, 0, 0, MW * T, MH * T);
+      ctx.setTransform(D, 0, 0, D, 0, 0);
       // tma v jeskyni
       if (map.dark) {
         if (!dark || dark.width !== VW || dark.height !== VH) { dark = document.createElement("canvas"); dark.width = VW; dark.height = VH; }
         const d = dark.getContext("2d"); d.globalCompositeOperation = "source-over"; d.clearRect(0, 0, VW, VH);
-        d.fillStyle = "rgba(4,2,10,0.74)"; d.fillRect(0, 0, VW, VH);
+        d.fillStyle = "rgba(29,27,32,0.72)"; d.fillRect(0, 0, VW, VH);
         d.globalCompositeOperation = "destination-out";
         const lx = p.fx * T + 8 - ox, ly = p.fy * T + 2 - oy, rad = 62 + Math.sin(now / 300) * 2;
         const gr = d.createRadialGradient(lx, ly, 8, lx, ly, rad); gr.addColorStop(0, "rgba(0,0,0,1)"); gr.addColorStop(1, "rgba(0,0,0,0)");
@@ -223,21 +228,21 @@
       }
       if (map.tint) { ctx.fillStyle = map.tint; ctx.fillRect(0, 0, VW, VH); }
       if (flakes) {
-        ctx.fillStyle = "#ffffff";
-        flakes.forEach(f => { f[1] += f[2] * 0.4; f[0] += Math.sin(now / 900 + f[1] / 25) * 0.2; if (f[1] > VH) { f[1] = -2; f[0] = Math.random() * VW; } ctx.fillRect(Math.round(f[0] % VW), Math.round(f[1]), 1, 1); });
+        ctx.fillStyle = "#ffffff"; ctx.strokeStyle = "rgba(29,27,32,.55)"; ctx.lineWidth = 0.3;
+        flakes.forEach(f => { f[1] += f[2] * 0.4; f[0] += Math.sin(now / 900 + f[1] / 25) * 0.2; if (f[1] > VH) { f[1] = -2; f[0] = Math.random() * VW; } ctx.beginPath(); ctx.arc(f[0] % VW, f[1], 0.5 + f[2] * 0.5, 0, 7); ctx.fill(); ctx.stroke(); });
       }
       // jiskry a šipka až nad tmou, aby byly vidět i ve sklepě
-      ctx.setTransform(1, 0, 0, 1, -ox, -oy);
+      ctx.setTransform(D, 0, 0, D, -ox * D, -oy * D);
       // jiskry u předmětů s novými slovy
       const blink = Math.floor(now / 400) % 2;
       objs.forEach(o => {
         if (o.hidden || !(o.glint || (o.words || []).some(opts.isNew))) return;
         const sx = o.x * T + 12, sy = o.y * T + (o.npc ? -10 : -1) + (blink ? 0 : 1);
-        ctx.fillStyle = "#fff6dd"; ctx.fillRect(sx, sy, 2, 2); ctx.fillStyle = "#ffd75e"; ctx.fillRect(sx - 1, sy, 1, 1); ctx.fillRect(sx + 2, sy, 1, 1); ctx.fillRect(sx, sy - 1, 2, 1);
+        star(sx + 1, sy + 1, blink ? 2.6 : 2);
       });
       for (let i = fading.length - 1; i >= 0; i--) {
         const f = fading[i], k = (now - f.t) / 700; if (k >= 1) { fading.splice(i, 1); continue; }
-        ctx.fillStyle = "#ffd75e"; for (let j = 0; j < 10; j++) { const a = j / 10 * 6.28; ctx.fillRect(f.x * T + 8 + Math.cos(a) * k * 14, f.y * T + 8 + Math.sin(a) * k * 14, 2, 2); }
+        ctx.globalAlpha = 1 - k; for (let j = 0; j < 8; j++) { const a = j / 8 * 6.28; star(f.x * T + 8 + Math.cos(a) * k * 14, f.y * T + 8 + Math.sin(a) * k * 14, 1.6); } ctx.globalAlpha = 1;
       }
       // šipka k dalšímu kroku
       const hl = opts.highlight && opts.highlight();
@@ -246,36 +251,32 @@
       if (hl && hl.mon && mons[hl.mon]) { hx = mons[hl.mon].fx; hy = mons[hl.mon].fy; }
       if (hx !== null && !p.path.length) {
         const ax = Math.round(hx * T), ay = Math.round(hy * T) - (tall ? 18 : 9) + Math.round(Math.sin(now / 200) * 2);
-        ctx.fillStyle = "#140f22"; ctx.fillRect(ax + 4, ay - 1, 8, 5); ctx.fillRect(ax + 6, ay + 4, 4, 2);
-        ctx.fillStyle = "#ffd75e"; ctx.fillRect(ax + 5, ay, 6, 3); ctx.fillRect(ax + 7, ay + 3, 2, 2);
+        ctx.beginPath(); ctx.moveTo(ax + 4.5, ay - 1); ctx.lineTo(ax + 11.5, ay - 1); ctx.lineTo(ax + 8, ay + 5); ctx.closePath();
+        ctx.fillStyle = "#d9503f"; ctx.fill(); ctx.lineWidth = 0.6; ctx.lineJoin = "round"; ctx.strokeStyle = "#1d1b20"; ctx.stroke();
       }
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.setTransform(D, 0, 0, D, 0, 0);
     }
     function drawExit(e, now) {
       const X = e.x * T, Y = e.y * T, t = map.tiles[e.y][e.x];
       const d = e.arrow || (e.y === MH - 1 ? "down" : e.y === 0 ? "up" : e.x === 0 ? "left" : "right");
-      if ("_sd".includes(t)) { ctx.fillStyle = "#5a2a2a"; ctx.fillRect(X + 1, Y + 3, 14, 11); ctx.fillStyle = "#8a4a3a"; ctx.fillRect(X + 2, Y + 4, 12, 9); ctx.fillStyle = "#c8a050"; ctx.fillRect(X + 3, Y + 5, 10, 1); ctx.fillRect(X + 3, Y + 11, 10, 1); }
-      const b = Math.floor(now / 350) % 2;
-      ctx.fillStyle = "#ffd75e";
-      for (let i = 0; i < 3; i++) {
-        const w = 6 - i * 2;
-        if (d === "down") ctx.fillRect(X + 8 - w / 2 - 1 + 1, Y + 6 + i + b, w, 1);
-        else if (d === "up") ctx.fillRect(X + 8 - w / 2, Y + 9 - i - b, w, 1);
-        else if (d === "left") ctx.fillRect(X + 9 - i - b, Y + 8 - w / 2, 1, w);
-        else ctx.fillRect(X + 6 + i + b, Y + 8 - w / 2, 1, w);
-      }
+      if ("_sd".includes(t)) { ctx.fillStyle = "#d9503f"; ctx.strokeStyle = "#1d1b20"; ctx.lineWidth = 0.6; ctx.fillRect(X + 1.5, Y + 3.5, 13, 10); ctx.strokeRect(X + 1.5, Y + 3.5, 13, 10); ctx.strokeRect(X + 3, Y + 5, 10, 7); }
+      const b = (Math.sin(now / 250) + 1) * 0.8, rot = { down: 0, up: Math.PI, left: Math.PI / 2, right: -Math.PI / 2 }[d];
+      ctx.save(); ctx.translate(X + 8, Y + 8); ctx.rotate(rot); ctx.translate(0, b);
+      ctx.lineCap = "round"; ctx.lineJoin = "round";
+      for (const [lw, col] of [[2.2, "#1d1b20"], [1, "#f2c03c"]]) { ctx.lineWidth = lw; ctx.strokeStyle = col; ctx.beginPath(); ctx.moveTo(-3.5, -3); ctx.lineTo(0, 0); ctx.lineTo(3.5, -3); ctx.moveTo(-3.5, 0.5); ctx.lineTo(0, 3.5); ctx.lineTo(3.5, 0.5); ctx.stroke(); }
+      ctx.restore();
     }
     function drawObj(o, now) {
       const X = o.x * T, Y = o.y * T;
       if (o.light && !map.dark) glow(ctx, X + 8, Y + 4, "255,200,110", 26, 0.25);
       if (o.npc) {
-        ctx.fillStyle = "#00000055"; ctx.beginPath(); ctx.ellipse(X + 8, Y + 14, 5, 2, 0, 0, 7); ctx.fill();
-        ctx.drawImage(window.ART.charSprite(o.npc, o.face || "down", 0), X, Y - 9 + (Math.floor(now / 700 + o.x) % 2 ? 0 : 0));
+        ctx.fillStyle = "rgba(29,27,32,.28)"; ctx.beginPath(); ctx.ellipse(X + 8, Y + 14, 5, 2, 0, 0, 7); ctx.fill();
+        ctx.drawImage(window.ART.charSprite(o.npc, o.face || "down", 0), X - 1, Y - 12 + Math.sin(now / 600 + o.x) * 0.3, 18, 27);
         return;
       }
-      if (o.draw) { o.draw(ctx, X, Y, now); return; }
+      if (o.draw) { const d = window.INK && window.INK.DRAWS[o.draw.name]; (d || o.draw)(ctx, X, Y, now); return; }
       if (o.spr) {
-        if (o.block !== false && !o.under && !o.wall) { ctx.fillStyle = "#00000045"; ctx.beginPath(); ctx.ellipse(X + 8 * (o.w || 1), Y + 16 * (o.h || 1) - 2, 7 * (o.w || 1), 2.5, 0, 0, 7); ctx.fill(); }
+        if (o.block !== false && !o.under && !o.wall) { ctx.fillStyle = "rgba(29,27,32,.22)"; ctx.beginPath(); ctx.ellipse(X + 8 * (o.w || 1), Y + 16 * (o.h || 1) - 2, 7 * (o.w || 1), 2.5, 0, 0, 7); ctx.fill(); }
         if (o.dim) ctx.globalAlpha = 0.45;
         ctx.drawImage(spr16(o.spr), X, Y, 16 * (o.w || 1), 16 * (o.h || 1));
         ctx.globalAlpha = 1;

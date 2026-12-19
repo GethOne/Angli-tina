@@ -1,6 +1,6 @@
 /* Offline: aplikace se uloží do telefonu. Při změně souborů zvyš VERSION. */
-const VERSION = "duse-v3.3.0";
-const FILES = ["./", "index.html", "style.css", "retro.css", "v3.css", "fonts/pixelify-sans-latin-400-normal.woff2", "fonts/pixelify-sans-latin-ext-400-normal.woff2", "fonts/pixelify-sans-latin-700-normal.woff2", "fonts/pixelify-sans-latin-ext-700-normal.woff2", "app.js", "data.js", "fsrs.js", "sprites.js", "rooms.js", "art.js", "engine.js", "maps.js", "grammar.js", "puzzles.js", "manifest.webmanifest",
+const VERSION = "duse-v4.0.0";
+const FILES = ["./", "index.html", "style.css", "retro.css", "v3.css", "ink.css", "fonts/PatrickHand-latin.woff2", "fonts/PatrickHand-latin-ext.woff2", "fonts/CaveatBrush-latin.woff2", "fonts/CaveatBrush-latin-ext.woff2", "fonts/pixelify-sans-latin-400-normal.woff2", "fonts/pixelify-sans-latin-ext-400-normal.woff2", "fonts/pixelify-sans-latin-700-normal.woff2", "fonts/pixelify-sans-latin-ext-700-normal.woff2", "app.js", "data.js", "fsrs.js", "sprites.js", "rooms.js", "art.js", "engine.js", "maps.js", "ink.js", "grammar.js", "puzzles.js", "manifest.webmanifest",
   "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png"];
 
 self.addEventListener("install", e => {
