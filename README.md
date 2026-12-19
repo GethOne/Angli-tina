@@ -1,10 +1,3 @@
-# Do hloubi duše
+# Angličtina
 
-Angličtina pro psychologii a psychoterapii jako RPG. Webová aplikace (PWA) pro Android: přidej si ji z Chromu na plochu.
-
-- `data.js` obsah (vrstvy, slovíčka, texty s překladem)
-- `fsrs.js` rozložené opakování
-- `app.js` aplikace
-- `sw.js` offline režim (při změně souborů zvyš `VERSION`)
-
-Progres se ukládá jen v telefonu (localStorage), zálohu stáhneš v Nastavení.
+Hra na učení angličtiny (psychologie a psychoterapie) jako fantasy RPG. Kód hry je ve složce [`nahled/`](nahled/), běží na https://gethone.github.io/Angli-tina/nahled/. Kořenová adresa na hru přesměruje.

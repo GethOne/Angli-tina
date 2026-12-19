@@ -1,7 +1,7 @@
 /* Do hloubi duše v3: vlastní fantasy příběh v Oakvale, mapa shora, epizody se stromem dovedností angličtiny. */
 (function () {
   "use strict";
-  const D = window.DATA, R = window.ROOMS;
+  const D = window.DATA;
   const KEY = "duse-v1";
   const DAY = 86400000;
   const $app = document.getElementById("app");
@@ -43,7 +43,6 @@
     TITLES.forEach(([x, t]) => { if (S.xp >= x) title = t; });
     return { lvl, title, inLvl: S.xp % 100 };
   }
-  const layerById = (id) => D.layers.find(l => l.id === id);
 
   // ---------- Týden (pružná série) ----------
   const WEEK_GOAL = 4;
@@ -717,11 +716,11 @@
     const lines = pos.map(([x, y], i) => `<path d="M${cx},${cy} Q${(cx + x) / 2 + (y - cy) * 0.15},${(cy + y) / 2 - (x - cx) * 0.15} ${x},${y}" stroke="${t.branches[i].color}" stroke-width="${sel === i ? 5 : 3}" fill="none" stroke-linecap="round" opacity="${sel === i || sel == null ? 1 : 0.45}"/>`).join("");
     const nodesSvg = pos.map(([x, y], i) => { const b = t.branches[i], on = sel === i;
       return `<g class="mm-node" data-b="${i}" style="cursor:pointer"><rect x="${x - 50}" y="${y - 17}" width="100" height="34" rx="10" fill="${on ? b.color : "#0b1350"}" stroke="${b.color}" stroke-width="3"/>
-        <text x="${x}" y="${y + 6}" text-anchor="middle" font-size="16" font-family="Pixelify Sans, sans-serif" fill="${on ? "#140f22" : "#ffffff"}">${esc(b.label)}</text></g>`; }).join("");
+        <text x="${x}" y="${y + 6}" text-anchor="middle" font-size="16" font-family="Patrick Hand, sans-serif" fill="${on ? "#140f22" : "#ffffff"}">${esc(b.label)}</text></g>`; }).join("");
     return `<svg class="mindmap" viewBox="0 0 ${W} ${H}" role="img" aria-label="Myšlenková mapa: ${esc(t.title)}">${lines}
       <circle cx="${cx}" cy="${cy}" r="48" fill="#ffd75e" stroke="#fff6d0" stroke-width="3"/>
-      <text x="${cx}" y="${cy - 2}" text-anchor="middle" font-size="${t.center.length > 5 ? 17 : 22}" font-weight="700" font-family="Pixelify Sans, sans-serif" fill="#2a1600">${esc(t.center)}</text>
-      <text x="${cx}" y="${cy + 18}" text-anchor="middle" font-size="12" font-family="Pixelify Sans, sans-serif" fill="#5a3a00">${esc(t.centerCs)}</text>${nodesSvg}</svg>`;
+      <text x="${cx}" y="${cy - 2}" text-anchor="middle" font-size="${t.center.length > 5 ? 17 : 22}" font-weight="700" font-family="Patrick Hand, sans-serif" fill="#2a1600">${esc(t.center)}</text>
+      <text x="${cx}" y="${cy + 18}" text-anchor="middle" font-size="12" font-family="Patrick Hand, sans-serif" fill="#5a3a00">${esc(t.centerCs)}</text>${nodesSvg}</svg>`;
   }
   screens.gram = (id) => {
     const t = GR().find(x => x.id === id) || GR()[0];
