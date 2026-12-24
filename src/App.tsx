@@ -4,6 +4,7 @@ import { GameCanvas, type GameCanvasHandle } from './components/GameCanvas'
 import { GameOverModal } from './components/GameOverModal'
 import { Hud } from './components/Hud'
 import { Menu } from './components/Menu'
+import { NinjaCanvas } from './components/NinjaCanvas'
 import { buildMissionDeck, type GameMode, type Mission } from './data/levels'
 import type { ThermoState } from './engine/physics'
 
@@ -20,12 +21,13 @@ function loadBestScores(): Record<GameMode, number> {
       return {
         sentences: Number(parsed.sentences) || 0,
         letters: Number(parsed.letters) || 0,
+        ninja: Number(parsed.ninja) || 0,
       }
     }
   } catch {
     // ignore storage errors
   }
-  return { sentences: 0, letters: 0 }
+  return { sentences: 0, letters: 0, ninja: 0 }
 }
 
 function saveBestScores(scores: Record<GameMode, number>): void {
@@ -46,6 +48,7 @@ export function App() {
   const [combo, setCombo] = useState(1)
   const [maxCombo, setMaxCombo] = useState(1)
   const [timeLeft, setTimeLeft] = useState(ROUND_SECONDS)
+  const [slowMoSec, setSlowMoSec] = useState(0)
   const [isNewRecord, setIsNewRecord] = useState(false)
 
   const [mission, setMission] = useState<Mission | null>(null)
@@ -88,6 +91,7 @@ export function App() {
       setCombo(1)
       setMaxCombo(1)
       setTimeLeft(ROUND_SECONDS)
+      setSlowMoSec(0)
       setIsNewRecord(false)
       setCompletedMissions([])
       setCapturedTokens([])
@@ -111,8 +115,27 @@ export function App() {
     setThermo(nextThermo)
   }, [])
 
-  const handleShortCircuit = useCallback(() => {
+  const handleNinjaProgress = useCallback(
+    (tokens: string[], nextThermo: ThermoState, nextSlowMo: number) => {
+      setCapturedTokens(tokens)
+      setThermo(nextThermo)
+      setSlowMoSec(nextSlowMo)
+    },
+    []
+  )
+
+  const handleBonusPoints = useCallback((pts: number, timeDeltaSec = 0) => {
+    setScore((prev) => prev + pts)
+    if (timeDeltaSec !== 0) {
+      setTimeLeft((prev) => Math.max(0, Math.min(ROUND_SECONDS, prev + timeDeltaSec)))
+    }
+  }, [])
+
+  const handleShortCircuit = useCallback((timePenaltySec = 0) => {
     setCombo(1)
+    if (timePenaltySec > 0) {
+      setTimeLeft((prev) => Math.max(0.2, prev - timePenaltySec))
+    }
   }, [])
 
   const handleMissionComplete = useCallback(
@@ -139,7 +162,7 @@ export function App() {
     [popNextMission]
   )
 
-  // Plynulý časovač během hraní
+  // Plynulý časovač během hraní (v režimu Slow-Mo běží čas o trochu milosrdněji)
   useEffect(() => {
     if (screen !== 'playing') return
     const id = window.setInterval(() => {
@@ -192,15 +215,27 @@ export function App() {
 
   return (
     <div className="relative h-dvh w-full overflow-hidden">
-      <GameCanvas
-        ref={canvasRef}
-        mission={mission}
-        combo={combo}
-        paused={screen !== 'playing'}
-        onChainChange={handleChainChange}
-        onShortCircuit={handleShortCircuit}
-        onMissionComplete={handleMissionComplete}
-      />
+      {mode === 'ninja' ? (
+        <NinjaCanvas
+          mission={mission}
+          combo={combo}
+          paused={screen !== 'playing'}
+          onProgressChange={handleNinjaProgress}
+          onBonusPoints={handleBonusPoints}
+          onShortCircuit={handleShortCircuit}
+          onMissionComplete={handleMissionComplete}
+        />
+      ) : (
+        <GameCanvas
+          ref={canvasRef}
+          mission={mission}
+          combo={combo}
+          paused={screen !== 'playing'}
+          onChainChange={handleChainChange}
+          onShortCircuit={() => handleShortCircuit(0)}
+          onMissionComplete={handleMissionComplete}
+        />
+      )}
 
       <Hud
         mission={mission}
@@ -210,11 +245,13 @@ export function App() {
         combo={combo}
         timeLeft={timeLeft}
         maxTime={ROUND_SECONDS}
+        slowMoSec={slowMoSec}
         muted={muted}
         onToggleMute={handleToggleMute}
         onClearChain={() => canvasRef.current?.clearChain()}
         onExit={() => {
           if (nextTimerRef.current !== null) window.clearTimeout(nextTimerRef.current)
+          setSlowMoSec(0)
           setScreen('menu')
         }}
       />

@@ -1,4 +1,4 @@
-import { Flame, Home, RotateCcw, Volume2, VolumeX } from 'lucide-react'
+import { Flame, Home, RotateCcw, Snowflake, Volume2, VolumeX } from 'lucide-react'
 import type { Mission } from '../data/levels'
 import type { ThermoState } from '../engine/physics'
 
@@ -10,6 +10,7 @@ interface HudProps {
   combo: number
   timeLeft: number
   maxTime: number
+  slowMoSec?: number
   muted: boolean
   onToggleMute: () => void
   onClearChain: () => void
@@ -24,6 +25,7 @@ export function Hud({
   combo,
   timeLeft,
   maxTime,
+  slowMoSec = 0,
   muted,
   onToggleMute,
   onClearChain,
@@ -31,16 +33,21 @@ export function Hud({
 }: HudProps) {
   const timePct = Math.max(0, Math.min(100, (timeLeft / maxTime) * 100))
   const timerColor =
-    timePct > 45
-      ? 'from-sky-400 to-emerald-400'
-      : timePct > 22
-        ? 'from-amber-400 to-orange-500'
-        : 'from-rose-500 to-red-600'
+    slowMoSec > 0
+      ? 'from-sky-300 to-cyan-400'
+      : timePct > 45
+        ? 'from-sky-400 to-emerald-400'
+        : timePct > 22
+          ? 'from-amber-400 to-orange-500'
+          : 'from-rose-500 to-red-600'
 
+  const isNinja = mission?.mode === 'ninja'
   const missionHeading = mission
     ? mission.mode === 'sentences'
       ? `„${mission.promptCs}“`
-      : `Slož „${mission.promptCs}“`
+      : isNinja
+        ? `Rozsekni „${mission.promptCs}“`
+        : `Slož „${mission.promptCs}“`
     : 'Připravuji misi…'
 
   const slotActiveClass =
@@ -91,7 +98,7 @@ export function Hud({
         </div>
 
         <div className="flex items-center gap-1.5">
-          {capturedTokens.length > 0 && (
+          {!isNinja && capturedTokens.length > 0 && (
             <button
               id="hud-clear-chain-btn"
               type="button"
@@ -138,11 +145,13 @@ export function Hud({
       <div
         id="hud-mission-box"
         className={`glass-panel rounded-2xl px-3.5 py-2.5 transition-all ${
-          thermo === 'hot'
-            ? 'ring-1 ring-orange-400/60 shadow-[0_0_24px_rgba(249,115,22,0.22)]'
-            : thermo === 'ignited'
-              ? 'ring-1 ring-emerald-400/70 shadow-[0_0_28px_rgba(52,211,153,0.28)]'
-              : ''
+          slowMoSec > 0
+            ? 'ring-1 ring-sky-300/70 shadow-[0_0_24px_rgba(56,189,248,0.28)]'
+            : thermo === 'hot'
+              ? 'ring-1 ring-orange-400/60 shadow-[0_0_24px_rgba(249,115,22,0.22)]'
+              : thermo === 'ignited'
+                ? 'ring-1 ring-emerald-400/70 shadow-[0_0_28px_rgba(52,211,153,0.28)]'
+                : ''
         }`}
       >
         <div className="flex items-center justify-between gap-2">
@@ -152,7 +161,7 @@ export function Hud({
             </span>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-sky-300/90">
-                <span>Mise</span>
+                <span>{isNinja ? 'Ninja Mise ⚔️' : 'Mise'}</span>
                 {mission?.grammarTag && (
                   <>
                     <span className="text-slate-500">·</span>
@@ -168,19 +177,23 @@ export function Hud({
             </div>
           </div>
 
-          {thermo === 'hot' && (
+          {slowMoSec > 0 ? (
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-sky-400/25 px-2.5 py-0.5 text-[11px] font-extrabold tracking-wide text-sky-200 ring-1 ring-sky-300/60">
+              <Snowflake className="h-3 w-3" />
+              SLOW-MO {slowMoSec}s
+            </span>
+          ) : thermo === 'hot' ? (
             <span className="shrink-0 rounded-full bg-orange-500/90 px-2.5 py-0.5 text-[11px] font-extrabold tracking-wide text-orange-50 shadow-[0_0_12px_rgba(249,115,22,0.65)]">
               PŘIHOŘÍVÁ! 🔥
             </span>
-          )}
-          {thermo === 'ignited' && (
+          ) : thermo === 'ignited' ? (
             <span className="shrink-0 rounded-full bg-emerald-500/90 px-2.5 py-0.5 text-[11px] font-extrabold tracking-wide text-emerald-950">
               HOŘÍ! ✨
             </span>
-          )}
+          ) : null}
         </div>
 
-        {/* Živé sloty aktuálně pospojovaného řetězce */}
+        {/* Živé sloty aktuálně pospojovaného / rozsekaného slova */}
         {mission && (
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             {mission.tokens.map((_, idx) => {
@@ -194,7 +207,7 @@ export function Hud({
                       : 'bg-slate-950/60 text-slate-600 ring-slate-700/60'
                   }`}
                 >
-                  {value ?? (mission.mode === 'letters' ? '•' : '___')}
+                  {value ?? (mission.mode === 'sentences' ? '___' : '•')}
                 </span>
               )
             })}

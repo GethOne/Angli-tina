@@ -265,6 +265,127 @@ class AudioEngineImpl {
     })
   }
 
+  /** Švih katanou při rychlém tahu prstem */
+  public playKatanaWhoosh(intensity = 1): void {
+    const ctx = this.ensureContext()
+    if (!ctx) return
+    const now = ctx.currentTime
+    const dur = 0.13
+    const len = Math.floor(ctx.sampleRate * dur)
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate)
+    const data = buf.getChannelData(0)
+    for (let i = 0; i < len; i++) {
+      const t = i / len
+      data[i] = (Math.random() * 2 - 1) * Math.sin(t * Math.PI)
+    }
+    const src = ctx.createBufferSource()
+    src.buffer = buf
+    const filter = ctx.createBiquadFilter()
+    filter.type = 'bandpass'
+    filter.frequency.setValueAtTime(650 + intensity * 350, now)
+    filter.frequency.exponentialRampToValueAtTime(2400 + intensity * 600, now + dur)
+    filter.Q.value = 2.2
+    const gain = ctx.createGain()
+    gain.gain.setValueAtTime(0.08 * Math.min(1.4, intensity), now)
+    gain.gain.exponentialRampToValueAtTime(0.001, now + dur)
+    src.connect(filter).connect(gain).connect(ctx.destination)
+    src.start(now)
+  }
+
+  /** Rozseknutí správného písmene (křupavý řez + vzestupný tón) */
+  public playSliceHit(stepIndex: number): void {
+    this.vibrate(15)
+    const ctx = this.ensureContext()
+    if (!ctx) return
+    const now = ctx.currentTime
+    const scale = [440, 493.88, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66]
+    const freq = scale[Math.min(stepIndex, scale.length - 1)]
+
+    // Šťavnatý "slash" tón
+    const osc = ctx.createOscillator()
+    const gain = ctx.createGain()
+    osc.type = 'triangle'
+    osc.frequency.setValueAtTime(freq * 1.45, now)
+    osc.frequency.exponentialRampToValueAtTime(freq, now + 0.09)
+    gain.gain.setValueAtTime(0.001, now)
+    gain.gain.linearRampToValueAtTime(0.2, now + 0.01)
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22)
+    osc.connect(gain).connect(ctx.destination)
+    osc.start(now)
+    osc.stop(now + 0.24)
+
+    // Křišťálový odlesk
+    const hi = ctx.createOscillator()
+    const hiGain = ctx.createGain()
+    hi.type = 'sine'
+    hi.frequency.setValueAtTime(freq * 2, now)
+    hiGain.gain.setValueAtTime(0.09, now)
+    hiGain.gain.exponentialRampToValueAtTime(0.001, now + 0.14)
+    hi.connect(hiGain).connect(ctx.destination)
+    hi.start(now)
+    hi.stop(now + 0.16)
+  }
+
+  /** Bonus za rozseknutí více správných písmen jedním tahem */
+  public playMultiSlice(): void {
+    this.vibrate([18, 24, 30])
+    const ctx = this.ensureContext()
+    if (!ctx) return
+    const now = ctx.currentTime
+    ;[783.99, 1046.5, 1318.5].forEach((f, i) => {
+      const t = now + i * 0.04
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
+      osc.type = 'sine'
+      osc.frequency.setValueAtTime(f, t)
+      gain.gain.setValueAtTime(0.001, t)
+      gain.gain.linearRampToValueAtTime(0.14, t + 0.01)
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.32)
+      osc.connect(gain).connect(ctx.destination)
+      osc.start(t)
+      osc.stop(t + 0.34)
+    })
+  }
+
+  /** Mrazák (Slow-Mo krystal) */
+  public playFreeze(): void {
+    this.vibrate([20, 25, 20])
+    const ctx = this.ensureContext()
+    if (!ctx) return
+    const now = ctx.currentTime
+    ;[1318.5, 1174.66, 987.77, 1567.98].forEach((f, i) => {
+      const t = now + i * 0.055
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
+      osc.type = 'sine'
+      osc.frequency.setValueAtTime(f, t)
+      gain.gain.setValueAtTime(0.001, t)
+      gain.gain.linearRampToValueAtTime(0.11, t + 0.015)
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.38)
+      osc.connect(gain).connect(ctx.destination)
+      osc.start(t)
+      osc.stop(t + 0.4)
+    })
+  }
+
+  /** Výbuch Zkrat-bomby */
+  public playBombHit(): void {
+    this.vibrate([65, 45, 75])
+    const ctx = this.ensureContext()
+    if (!ctx) return
+    const now = ctx.currentTime
+    const sub = ctx.createOscillator()
+    const subGain = ctx.createGain()
+    sub.type = 'sawtooth'
+    sub.frequency.setValueAtTime(140, now)
+    sub.frequency.exponentialRampToValueAtTime(34, now + 0.38)
+    subGain.gain.setValueAtTime(0.24, now)
+    subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.4)
+    sub.connect(subGain).connect(ctx.destination)
+    sub.start(now)
+    sub.stop(now + 0.42)
+  }
+
   /** Přečtení složeného anglického slova nebo věty přes Web Speech API */
   public speak(text: string): void {
     if (this.muted || typeof window === 'undefined' || !('speechSynthesis' in window)) return

@@ -1,4 +1,4 @@
-export type GameMode = 'sentences' | 'letters'
+export type GameMode = 'sentences' | 'letters' | 'ninja'
 
 export interface SentenceLevel {
   id: string
@@ -199,7 +199,7 @@ export const SENTENCE_LEVELS: SentenceLevel[] = [
 ]
 
 /**
- * 24 A1 slovíček pro režim PÍSMENA (Spelling).
+ * 30 A1 slovíček pro režimy PÍSMENA a NINJA PÍSMENA.
  */
 export const WORD_LEVELS: WordLevel[] = [
   { id: 'w-water', promptCs: 'Voda', emoji: '💧', word: 'WATER', distractors: ['O', 'M', 'S', 'D'] },
@@ -207,6 +207,12 @@ export const WORD_LEVELS: WordLevel[] = [
   { id: 'w-cat', promptCs: 'Kočka', emoji: '🐱', word: 'CAT', distractors: ['K', 'O', 'P', 'R'] },
   { id: 'w-house', promptCs: 'Dům', emoji: '🏠', word: 'HOUSE', distractors: ['A', 'M', 'T', 'B'] },
   { id: 'w-apple', promptCs: 'Jablko', emoji: '🍎', word: 'APPLE', distractors: ['O', 'B', 'T', 'R'] },
+  { id: 'w-lemon', promptCs: 'Citrón', emoji: '🍋', word: 'LEMON', distractors: ['A', 'T', 'S', 'R'] },
+  { id: 'w-melon', promptCs: 'Meloun', emoji: '🍉', word: 'MELON', distractors: ['A', 'R', 'K', 'T'] },
+  { id: 'w-orange', promptCs: 'Pomeranč', emoji: '🍊', word: 'ORANGE', distractors: ['I', 'M', 'T', 'K'] },
+  { id: 'w-banana', promptCs: 'Banán', emoji: '🍌', word: 'BANANA', distractors: ['M', 'E', 'T', 'O'] },
+  { id: 'w-cherry', promptCs: 'Třešeň', emoji: '🍒', word: 'CHERRY', distractors: ['K', 'A', 'I', 'T'] },
+  { id: 'w-tiger', promptCs: 'Tygr', emoji: '🐯', word: 'TIGER', distractors: ['A', 'K', 'O', 'M'] },
   { id: 'w-green', promptCs: 'Zelená', emoji: '🌿', word: 'GREEN', distractors: ['A', 'I', 'T', 'K'] },
   { id: 'w-book', promptCs: 'Kniha', emoji: '📖', word: 'BOOK', distractors: ['C', 'P', 'A', 'T'] },
   { id: 'w-time', promptCs: 'Čas', emoji: '⏰', word: 'TIME', distractors: ['Y', 'A', 'N', 'S'] },
@@ -253,7 +259,7 @@ export function buildMissionDeck(mode: GameMode): Mission[] {
 
   return shuffle(WORD_LEVELS).map((item) => ({
     id: item.id,
-    mode: 'letters',
+    mode,
     promptCs: item.promptCs,
     emoji: item.emoji,
     tokens: item.word.split(''),
