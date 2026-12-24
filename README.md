@@ -1,10 +1,18 @@
-# Do hloubi duše
+# Word Ignition (Přihořívá!) 🔥
 
-Angličtina pro psychologii a psychoterapii jako RPG. Webová aplikace (PWA) pro Android: přidej si ji z Chromu na plochu.
+Mobilní webová hra (PWA) pro učení angličtiny úrovně A1 s 60fps HTML5 Canvas 2D fyzikou, termodynamikou **Přihořívá – Hoří!**, syntetizovaným zvukem (Web Audio API), mluvenou angličtinou (Web Speech API) a haptickou odezvou.
 
-- `data.js` obsah (vrstvy, slovíčka, texty s překladem)
-- `fsrs.js` rozložené opakování
-- `app.js` aplikace
-- `sw.js` offline režim (při změně souborů zvyš `VERSION`)
+## Režimy
+- **Věty (A1 Gramatika):** 18 misí (*to be*, *have/has*, *like*, členy `a/an/the`, přídavná jména, množné číslo) + rozptylující bubliny.
+- **Písmena (Spelling):** 24 A1 slovíček + rozptylující písmena.
 
-Progres se ukládá jen v telefonu (localStorage), zálohu stáhneš v Nastavení.
+## Vývoj lokálně
+```bash
+npm install
+npm run dev
+```
+
+## Produkční build
+```bash
+npm run build
+```
